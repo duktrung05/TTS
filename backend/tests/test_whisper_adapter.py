@@ -12,7 +12,8 @@ from asr_engine.app.audio import AudioData
 from asr_engine.app.recognizer import WhisperRecognizer
 
 
-def test_long_audio_features_are_not_truncated_and_final_segments_are_preserved():
+@pytest.mark.parametrize("duration", [35., 12.])
+def test_whisper_keeps_long_audio_and_handles_short_audio_with_invalid_timestamps(duration):
     torch = pytest.importorskip("torch")
     transformers = pytest.importorskip("transformers")
     extractor = transformers.WhisperFeatureExtractor()
@@ -50,16 +51,22 @@ def test_long_audio_features_are_not_truncated_and_final_segments_are_preserved(
     recognizer.resolved_revision = None
     recognizer.load_seconds = 0
     recognizer.threads = 1
-    audio = AudioData(np.sin(np.arange(35 * 16_000, dtype=np.float32)) * 0.1, {"duration_seconds": 35.0})
+    recognizer.vocabulary = ""
+    audio = AudioData(np.sin(np.arange(int(duration * 16_000), dtype=np.float32)) * 0.1,
+                      {"duration_seconds": duration})
     result = recognizer.transcribe(audio)
-    assert observations["input_features"].shape[-1] > 3000
-    assert observations["attention_mask"].shape[-1] > 3000
     assert observations["return_timestamps"] is True
     assert observations["return_segments"] is True
     assert observations["task"] == "transcribe"
     assert observations["language"] == "vi"
-    assert result["segments"][-1]["start"] == 32
     assert result["text"] == "đầu cuối"
+    if duration > 30:
+        assert observations["input_features"].shape[-1] > 3000
+        assert observations["attention_mask"].shape[-1] > 3000
+        assert result["segments"][-1]["start"] == 32
+    else:
+        assert not result["segments"]
+        assert "timestamps_unavailable" in result["warnings"][0]
 
 
 def test_native_whisper_generation_advances_beyond_30_seconds_without_downloads():

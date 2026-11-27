@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import gcd, isfinite
+from math import gcd, isfinite, log10
 from pathlib import Path
 import shutil
 import subprocess
@@ -23,6 +23,17 @@ SAMPLE_RATE = 16_000
 class AudioData:
     samples: np.ndarray
     metadata: dict
+
+
+def signal_levels(samples: np.ndarray) -> dict:
+    peak = float(np.max(np.abs(samples)))
+    rms = float(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
+    return {
+        "peak": peak, "rms": rms,
+        "peak_dbfs": 20 * log10(peak) if peak else None,
+        "rms_dbfs": 20 * log10(rms) if rms else None,
+        "near_rail_percent": float(100 * np.mean(np.abs(samples) >= 0.999)),
+    }
 
 
 def _validate_source(path: Path, max_duration: float, max_size_mb: float) -> Path:
@@ -60,9 +71,9 @@ def _decode_with_ffmpeg(path: Path, max_duration: float) -> np.ndarray:
             "Đọc MP3/MP4 cần ffmpeg trong PATH. Cài ffmpeg hoặc thử file WAV trước."
         )
     is_video = path.suffix.lower() == ".mp4"
-    command = [ffmpeg, "-nostdin", "-v", "error"]
+    command = [ffmpeg, "-nostdin", "-v", "error", "-xerror"]
     if is_video:
-        command.extend(["-xerror", "-copyts", "-start_at_zero"])
+        command.extend(["-copyts", "-start_at_zero"])
     command.extend(["-i", str(path), "-map", "0:a:0"])
     if is_video:
         # Fill a delayed audio start with silence so timestamps stay on the video timeline.
@@ -73,9 +84,12 @@ def _decode_with_ffmpeg(path: Path, max_duration: float) -> np.ndarray:
     ])
     try:
         result = subprocess.run(command, capture_output=True, timeout=180, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        raise ASRError("Giải mã bằng ffmpeg quá 180 giây. Chưa chạy nhận dạng.") from exc
+    except OSError as exc:
         raise ASRError(f"Không thể giải mã audio bằng ffmpeg: {exc}") from exc
-    if result.returncode:
+    # With -v error even a successful exit can carry decoder errors and partial PCM.
+    if result.returncode or result.stderr.strip():
         detail = result.stderr.decode("utf-8", errors="replace")
         if is_video and "Stream map '0:a:0' matches no streams" in detail:
             raise ASRError("File MP4 không có track âm thanh.")
@@ -133,8 +147,7 @@ def load_audio(path: Path, *, max_duration: float = 600, max_size_mb: float = 10
         "source_sample_rate": original_rate, "source_channels": original_channels,
         "decoder": decoder, "sample_rate": SAMPLE_RATE, "channels": 1,
         "duration_seconds": duration, "sample_count": len(samples),
-        "peak": float(np.max(np.abs(samples))),
-        "rms": float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))),
+        **signal_levels(samples),
         "digital_silence": not bool(np.any(samples)),
         "warnings": notes,
     }

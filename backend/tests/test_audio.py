@@ -124,6 +124,17 @@ def test_mp4_distinguishes_missing_audio_from_corruption(tmp_path, monkeypatch, 
         load_audio(path)
 
 
+def test_decoder_error_with_success_status_cannot_pass_partial_audio(tmp_path, monkeypatch):
+    source = tmp_path / "damaged.mp3"
+    source.write_bytes(b"fixture")
+    monkeypatch.setattr("asr_engine.app.audio.shutil.which", lambda _: "/test/ffmpeg")
+    monkeypatch.setattr("asr_engine.app.audio.subprocess.run", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=0, stdout=b"\0\0" * 100,
+                                        stderr=b"Header missing"))
+    with pytest.raises(ASRError, match="Header missing"):
+        load_audio(source)
+
+
 def test_real_mp4_keeps_audio_offset_on_video_timeline(tmp_path):
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:

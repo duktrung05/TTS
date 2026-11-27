@@ -60,6 +60,7 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--output-dir", type=Path, default=Path("outputs"), help="Thư mục cha; mỗi lần tạo thư mục run riêng.")
         if name == "transcribe":
             command.add_argument("--model", default=DEFAULT_MODEL)
+            command.add_argument("--vocabulary", default="", help="Tên riêng hoặc thuật ngữ gợi ý ở đầu bản ghi.")
             command.add_argument("--revision", default="main", help="Commit/tag/branch nguồn; commit đã resolve được ghi vào JSON.")
             command.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
             command.add_argument("--threads", type=int, default=4, help="Số thread PyTorch, 1–64.")
@@ -87,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
                 transcript, output = transcribe_file(
                     args.audio, args.output_dir, model_id=args.model, revision=args.revision,
                     device=args.device, local_files_only=args.local_files_only,
-                    threads=args.threads, **limits,
+                    threads=args.threads, vocabulary=args.vocabulary, **limits,
                 )
                 result = {"status": "ready", "output_dir": str(output), "text": transcript["text"], "timings": transcript["timings"]}
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))

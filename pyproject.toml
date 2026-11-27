@@ -14,7 +14,7 @@ dependencies = ["numpy>=2,<3", "scipy>=1.14,<2"]
 model = ["torch>=2.6,<3", "transformers==5.10.4"]
 dev = ["pytest>=8,<10"]
 data = ["pyarrow>=18"]
-demo = ["streamlit>=1.45,<2"]
+demo = ["streamlit>=1.45,<2", "sherpa-onnx==2.0.1", "sentencepiece>=0.2,<1"]
 
 [project.scripts]
 viet-asr = "asr_engine.cli:main"
