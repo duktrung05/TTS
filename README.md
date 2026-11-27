@@ -24,10 +24,19 @@ Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engi
 Từ thư mục dự án, chạy lệnh sau rồi mở http://127.0.0.1:8501 trên cùng máy.
 
 ```bash
-.cache/asr-env/bin/python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501 --server.maxUploadSize 100
+PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501 --server.maxUploadSize 100
 ```
 
-Chọn **Dùng mẫu** hoặc **Tải tệp lên**, rồi bấm **Nhận dạng**. Giao diện dùng checkpoint cục bộ `models/PhoWhisper-small-clean` và lưu kết quả trong `outputs/demo/`. Khi cài ở môi trường khác, dùng `python -m pip install -e '.[demo,model]'` và chạy lệnh Streamlit bằng Python của môi trường đó.
+Chọn **Dùng mẫu** hoặc **Tải tệp lên** rồi bấm **Nhận dạng**. Demo dùng một mô hình Zipformer tiếng Việt chạy trên CPU. Có thể nhập tên riêng trong **Gợi ý tên riêng, thuật ngữ**, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
+
+Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Streamlit bằng Python của môi trường vừa cài.
+
+```bash
+python -m pip install -e '.[demo]' huggingface_hub
+hf download hynt/ZipFormer-150M-CR-CTC-RNNT-6000h \
+  encoder-epoch-11-avg-2.int8.onnx decoder-epoch-11-avg-2.int8.onnx joiner-epoch-11-avg-2.int8.onnx bpe.model \
+  --revision 8c3d474d3d74cb247f4b8c7b0f8b48598ac8c1c6 --local-dir models/ZipFormer-150M-CR-CTC-RNNT-6000h
+```
 
 ## Chạy ngay trong workspace hiện tại
 

@@ -13,6 +13,10 @@ from .errors import ASRError
 DEFAULT_MODEL = "vinai/PhoWhisper-small"
 
 
+class TimestampOutsideAudio(ASRError):
+    """The model placed a segment outside the recording."""
+
+
 def validate_segments(segments: list[dict], duration: float) -> list[dict]:
     cleaned = []
     previous_start = 0.0
@@ -27,8 +31,10 @@ def validate_segments(segments: list[dict], duration: float) -> list[dict]:
         if not math.isfinite(start) or not math.isfinite(end):
             raise ASRError("Model trả timestamp NaN/Infinity.")
         # Whisper timestamp quantization may extend a little past the last sample.
-        if start < 0 or end > duration + 0.5 or end <= start or start < previous_start:
+        if start < 0 or end <= start or start < previous_start:
             raise ASRError(f"Model trả timestamp ngoài timeline: {start:g}–{end:g}s.")
+        if end > duration + 0.5 or start >= duration:
+            raise TimestampOutsideAudio(f"Model trả timestamp ngoài timeline: {start:g}–{end:g}s.")
         end = min(end, duration)
         if end <= start:
             raise ASRError("Segment nằm sau điểm kết thúc audio.")
@@ -41,6 +47,7 @@ class WhisperRecognizer:
     def __init__(
         self, model_id: str = DEFAULT_MODEL, *, revision: str = "main",
         device: str = "auto", local_files_only: bool = False, threads: int = 4,
+        vocabulary: str = "",
     ) -> None:
         try:
             import torch
@@ -77,13 +84,25 @@ class WhisperRecognizer:
         self.model_id = model_id
         self.requested_revision = revision
         self.threads = threads
+        self.vocabulary = vocabulary.strip()
 
     def transcribe(self, audio: AudioData) -> dict:
         torch = self.torch
         if self.device == "cuda":
             torch.cuda.synchronize()
         started = time.perf_counter()
+        prompt = {}
+        max_new_tokens = 440
+        # Guard short clips against long decoding loops. Longer recordings may
+        # legitimately repeat whole sentences while Whisper advances its window.
+        repeat_guard = 10 if audio.metadata["duration_seconds"] <= 30 else 0
         try:
+            if self.vocabulary:
+                ids = self.processor.get_prompt_ids(self.vocabulary, return_tensors="pt")
+                if len(ids) > 96:
+                    raise ASRError("Danh sách từ gợi ý quá dài. Hãy giữ lại vài tên hoặc thuật ngữ chính.")
+                prompt["prompt_ids"] = ids.to(self.device)
+                max_new_tokens -= len(ids)
             # No 30-second truncation. Native Whisper generation advances over the full file.
             inputs = self.processor(
                 audio.samples, sampling_rate=SAMPLE_RATE, return_tensors="pt",
@@ -96,7 +115,8 @@ class WhisperRecognizer:
                     input_features=features, attention_mask=attention_mask,
                     language="vi", task="transcribe", return_timestamps=True,
                     return_segments=True, condition_on_prev_tokens=False,
-                    num_beams=1, do_sample=False, max_new_tokens=440,
+                    num_beams=1, do_sample=False, max_new_tokens=max_new_tokens,
+                    no_repeat_ngram_size=repeat_guard, **prompt,
                 )
             if self.device == "cuda":
                 torch.cuda.synchronize()
@@ -111,10 +131,20 @@ class WhisperRecognizer:
             ]
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise ASRError("Model không trả schema segments mong đợi; chưa ghi transcript thành công.") from exc
-        segments = validate_segments(raw_segments, audio.metadata["duration_seconds"])
         decoded_text = self.processor.batch_decode(output["sequences"], skip_special_tokens=True)[0].strip()
-        if decoded_text and not segments:
-            raise ASRError("Model có text nhưng không có segment hợp lệ; cần kiểm tra cấu hình timestamps.")
+        duration = audio.metadata["duration_seconds"]
+        warnings = ["Model timestamps are estimates; alignment has not been evaluated."]
+        try:
+            segments = validate_segments(raw_segments, duration)
+        except TimestampOutsideAudio:
+            # A single-window decode can have useful text even if its end token lands in padding.
+            if duration > 30 or not decoded_text:
+                raise
+            segments = []
+            warnings = ["timestamps_unavailable: model returned a timestamp outside the recording"]
+        else:
+            if decoded_text and not segments:
+                raise ASRError("Model có text nhưng không có segment hợp lệ; cần kiểm tra cấu hình timestamps.")
         if segments and not decoded_text:
             raise ASRError("Model trả text toàn file rỗng nhưng segments có nội dung; cần kiểm tra decoder.")
         return {
@@ -130,7 +160,9 @@ class WhisperRecognizer:
             "generation": {
                 "language": "vi", "task": "transcribe", "long_form": "whisper_native",
                 "return_timestamps": True, "condition_on_prev_tokens": False,
-                "num_beams": 1, "do_sample": False, "max_new_tokens": 440, "threads": self.threads,
+                "num_beams": 1, "do_sample": False, "max_new_tokens": max_new_tokens, "threads": self.threads,
+                "initial_vocabulary": self.vocabulary,
+                "no_repeat_ngram_size": repeat_guard,
                 "vad": False,
             },
             "timings": {
@@ -138,5 +170,5 @@ class WhisperRecognizer:
                 "inference_seconds": inference_seconds,
                 "inference_rtf": inference_seconds / audio.metadata["duration_seconds"],
             },
-            "warnings": ["Model timestamps are estimates; alignment has not been evaluated."],
+            "warnings": warnings,
         }

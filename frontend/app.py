@@ -15,6 +15,7 @@ SAMPLES = {
     "WAV": REFERENCE.with_suffix(".wav"),
 }
 MIME = {".mp3": "audio/mpeg", ".mp4": "video/mp4", ".wav": "audio/wav"}
+CHECKPOINT = ROOT / "models/ZipFormer-150M-CR-CTC-RNNT-6000h"
 
 
 def main():
@@ -51,6 +52,10 @@ def main():
     else:
         st.audio(media, format=MIME[suffix])
 
+    with st.expander("Gợi ý tên riêng, thuật ngữ"):
+        vocabulary = st.text_input("Cụm từ gợi ý (tùy chọn)", max_chars=200,
+                                   help="Ngăn cách các cụm từ bằng dấu phẩy.")
+    identity = (identity, CHECKPOINT.name, vocabulary.strip())
     if st.button("Nhận dạng", type="primary"):
         st.session_state.pop("result", None)
         try:
@@ -61,8 +66,8 @@ def main():
                     source.write_bytes(media)
                 result, folder = transcribe_file(
                     source, ROOT / "outputs/demo",
-                    model_id=str(ROOT / "models/PhoWhisper-small-clean"),
-                    local_files_only=True, max_duration=300,
+                    model_id=str(CHECKPOINT), engine="zipformer", threads=2,
+                    max_duration=300, vocabulary=vocabulary,
                 )
                 st.session_state.result = identity, result, folder
         except (ASRError, OSError) as exc:
@@ -72,10 +77,25 @@ def main():
     if saved and saved[0] == identity:
         _, result, folder = saved
         st.subheader("Bản chép lời")
-        st.text(result["text"] or "Không nhận được lời nói.")
+        if not result["text"]:
+            st.info("Không nhận được lời nói.")
+        edited_text = st.text_area("Nghe lại và sửa chữ nếu cần", value=result["text"],
+                                   key=f"transcript-{folder.name}")
         st.caption(f'Âm thanh {result["duration_seconds"]:.1f} giây · Xử lý {result["timings"]["total_seconds"]:.1f} giây')
-        st.download_button("Tải bản TXT", (folder / "transcript.txt").read_bytes(),
+        st.download_button("Tải bản TXT", (edited_text + "\n").encode("utf-8"),
                            file_name="ban-chep-loi.txt", mime="text/plain")
+        with st.expander("Kiểm tra âm thanh model đã nghe"):
+            st.audio(str(folder / "normalized.wav"), format="audio/wav")
+            meta = result["audio"]
+            if meta.get("rms_dbfs") is not None:
+                st.caption(f'Mức trung bình (RMS) {meta["rms_dbfs"]:.1f} dBFS · '
+                           f'Đỉnh {meta["peak_dbfs"]:.1f} dBFS · '
+                           f'{meta["near_rail_percent"]:.3f}% mẫu sát toàn thang')
+            if meta["digital_silence"]:
+                st.caption("Toàn bộ mẫu âm thanh bằng 0.")
+        if edited_text != result["text"]:
+            with st.expander("Xem bản model nhận dạng ban đầu"):
+                st.text(result["text"])
         if sample and REFERENCE.is_file():
             with st.expander("Đối chiếu với lời đọc gốc"):
                 st.text(REFERENCE.read_text(encoding="utf-8"))

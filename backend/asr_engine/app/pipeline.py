@@ -10,6 +10,7 @@ from uuid import uuid4
 from .audio import load_audio, write_wav, write_waveform
 from .errors import ASRError
 from .recognizer import DEFAULT_MODEL, WhisperRecognizer
+from .zipformer import transcribe_zipformer
 
 
 def save_json(path: Path, data: dict) -> None:
@@ -37,6 +38,7 @@ def transcribe_file(
     source: Path, output_root: Path, *, model_id: str = DEFAULT_MODEL,
     revision: str = "main", device: str = "auto", local_files_only: bool = False,
     threads: int = 4, max_duration: float = 600, max_size_mb: float = 100,
+    vocabulary: str = "", engine: str = "whisper",
 ) -> tuple[dict, Path]:
     started = time.perf_counter()
     audio, output_dir, prepare_seconds = prepare_audio(source, output_root, max_duration=max_duration, max_size_mb=max_size_mb)
@@ -53,9 +55,15 @@ def transcribe_file(
                 "timings": {"model_load_seconds": 0, "inference_seconds": 0},
                 "warnings": ["digital_silence: all normalized samples are zero; model was not run"],
             }
-        else:
-            recognizer = WhisperRecognizer(model_id, revision=revision, device=device, local_files_only=local_files_only, threads=threads)
+        elif engine == "zipformer":
+            result = transcribe_zipformer(audio, Path(model_id), threads=threads, vocabulary=vocabulary)
+        elif engine == "whisper":
+            recognizer = WhisperRecognizer(model_id, revision=revision, device=device,
+                                           local_files_only=local_files_only, threads=threads,
+                                           vocabulary=vocabulary)
             result = recognizer.transcribe(audio)
+        else:
+            raise ASRError(f"Bộ nhận dạng không được hỗ trợ: {engine}")
         result["run_id"] = output_dir.name
         result["audio"] = audio.metadata
         result["timings"].update(prepare_seconds=prepare_seconds, total_seconds=time.perf_counter() - started)
