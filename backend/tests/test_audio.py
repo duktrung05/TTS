@@ -51,6 +51,30 @@ def test_resampling_keeps_duration_for_common_rates(tmp_path, rate):
     assert audio.metadata["duration_seconds"] == pytest.approx(0.75, abs=1 / 16_000)
 
 
+def test_rejects_extreme_wav_rate_before_resampling(tmp_path, monkeypatch):
+    path = tmp_path / "extreme-rate.wav"
+    wavfile.write(path, 1_000_003, np.ones(1_000, dtype=np.int16))
+
+    def must_not_resample(*args, **kwargs):
+        raise AssertionError("Invalid sample rate must be rejected before resampling")
+
+    monkeypatch.setattr("asr_engine.app.audio.resample_poly", must_not_resample)
+    with pytest.raises(ASRError, match="8–192 kHz"):
+        load_audio(path)
+
+
+def test_rejects_excessive_filter_size_before_resampling(tmp_path, monkeypatch):
+    path = tmp_path / "expensive-rate.wav"
+    wavfile.write(path, 50_001, np.ones(1_000, dtype=np.int16))
+
+    def must_not_resample(*args, **kwargs):
+        raise AssertionError("Oversized filter must be rejected before resampling")
+
+    monkeypatch.setattr("asr_engine.app.audio.resample_poly", must_not_resample)
+    with pytest.raises(ASRError, match="quá nhiều bộ nhớ"):
+        load_audio(path)
+
+
 def test_rejects_bad_input_and_limits_before_model(tmp_path):
     with pytest.raises(ASRError, match="Không tìm thấy"):
         load_audio(tmp_path / "missing.wav")

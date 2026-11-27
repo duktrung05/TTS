@@ -17,6 +17,24 @@ from scipy.signal import resample_poly
 from .errors import ASRError
 
 SAMPLE_RATE = 16_000
+MIN_SOURCE_SAMPLE_RATE = 8_000
+MAX_SOURCE_SAMPLE_RATE = 192_000
+MAX_RESAMPLE_FILTER_TAPS = 1_000_000
+
+
+def _resample_factors(rate: int) -> tuple[int, int]:
+    """Validate the source rate and bound the FIR filter before SciPy allocates it."""
+    divisor = gcd(rate, SAMPLE_RATE)
+    up, down = SAMPLE_RATE // divisor, rate // divisor
+    # scipy.signal.resample_poly uses half_len=10*max(up, down), hence
+    # 20*max(up, down)+1 FIR coefficients for its default window.
+    filter_taps = 20 * max(up, down) + 1
+    if filter_taps > MAX_RESAMPLE_FILTER_TAPS:
+        raise ASRError(
+            "Sample rate WAV này cần quá nhiều bộ nhớ để chuyển đổi an toàn. "
+            "Hãy xuất lại file ở 8, 16, 44,1 hoặc 48 kHz."
+        )
+    return up, down
 
 
 @dataclass
@@ -101,11 +119,19 @@ def _decode_with_ffmpeg(path: Path, max_duration: float) -> np.ndarray:
 
 def load_audio(path: Path, *, max_duration: float = 600, max_size_mb: float = 100) -> AudioData:
     path = _validate_source(path, max_duration, max_size_mb)
+    up = down = 1
     if path.suffix.lower() == ".wav":
         rate, raw = _read_wav(path)
         channels = 1 if raw.ndim == 1 else raw.shape[1] if raw.ndim == 2 else 0
         if channels == 0 or rate <= 0:
             raise ASRError("Audio có số kênh hoặc sample rate không hợp lệ.")
+        if not MIN_SOURCE_SAMPLE_RATE <= rate <= MAX_SOURCE_SAMPLE_RATE:
+            raise ASRError(
+                "Sample rate WAV phải nằm trong khoảng 8–192 kHz. "
+                "Hãy xuất lại file ở 8, 16, 44,1 hoặc 48 kHz."
+            )
+        if rate != SAMPLE_RATE:
+            up, down = _resample_factors(rate)
         original_rate, original_channels = rate, channels
         decoder = "scipy.io.wavfile"
     else:
@@ -136,8 +162,7 @@ def load_audio(path: Path, *, max_duration: float = 600, max_size_mb: float = 10
         notes.append("source_amplitude_out_of_range_clipped")
         samples = np.clip(samples, -1, 1)
     if rate != SAMPLE_RATE:
-        divisor = gcd(rate, SAMPLE_RATE)
-        samples = resample_poly(samples, SAMPLE_RATE // divisor, rate // divisor)
+        samples = resample_poly(samples, up, down)
     # The exact quantized signal used for inference is also saved to normalized.wav.
     pcm = np.clip(np.rint(samples * 32768), -32768, 32767).astype("<i2")
     samples = pcm.astype(np.float32) / 32768
