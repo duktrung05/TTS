@@ -2,7 +2,7 @@
 
 Chuyển file ghi âm tiếng Việt thành văn bản. Thư mục làm việc là `tts`; mục tiêu là ASR/STT.
 
-**Phạm vi hiện tại: bài tập lớn (BTL).** Hướng phát triển ưu tiên là một trang nhận WAV/MP3/MP4, hiển thị và tải transcript, kèm đánh giá nhỏ bằng model pretrained. Kế hoạch đồ án tốt nghiệp cũ dùng để tham khảo mở rộng. [Kế hoạch BTL](docs/BTL_PLAN_VI.md)
+**Phạm vi hiện tại: bài tập lớn (BTL).** Demo nhận WAV/MP3/MP4 hoặc âm thanh từ tab trình duyệt, hiển thị và tải bản chép lời bằng mô hình pretrained.
 
 CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG, gọi Whisper/PhoWhisper và xuất TXT/JSON. Model mặc định là `vinai/PhoWhisper-small`. Transformers chạy trên CUDA nếu có, với CPU là phương án dự phòng khi dùng `--device auto`.
 
@@ -15,16 +15,15 @@ CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG,
 | `backend/scripts/`, `backend/tests/` | Chuẩn bị dữ liệu và kiểm thử backend |
 | `data/` | Các bản ghi đầu vào |
 | `models/`, `outputs/` | Checkpoint và kết quả theo từng lần chạy |
-| `docs/` | Sơ đồ pipeline và hướng dẫn |
 
-Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engine/app/pipeline.py). Cả hai chế độ dùng [template HTML](frontend/live/index.html). Xem [sơ đồ và thứ tự gọi hàm](docs/ASR_PIPELINE_VI.md).
+Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engine/app/pipeline.py). Cả hai chế độ dùng [template HTML](frontend/live/index.html).
 
 ## Demo trên trình duyệt
 
 Từ thư mục dự án, chạy lệnh sau rồi mở http://127.0.0.1:8501 trên cùng máy.
 
 ```bash
-PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m uvicorn frontend.live_app:app --host 127.0.0.1 --port 8501
+PYTHONPATH="$PWD/backend" python -m uvicorn frontend.live_app:app --host 127.0.0.1 --port 8501
 ```
 
 Hai chế độ dùng chung template HTML/CSS trên cổng 8501 và mô hình Zipformer tiếng Việt trên CPU.
@@ -46,7 +45,7 @@ hf download hynt/ZipFormer-150M-CR-CTC-RNNT-6000h \
 Từ thư mục gốc của dự án trên máy demo, dùng môi trường đã cài và mẫu MP3 có sẵn:
 
 ```bash
-conda activate "$PWD/.cache/asr-env"
+source .cache/asr-env/bin/activate
 python -m asr_engine doctor
 python -m asr_engine inspect data/media_smoke/sample.mp3
 python -m asr_engine transcribe data/media_smoke/sample.mp3 \
@@ -112,18 +111,11 @@ CLI nhận WAV/MP3/MP4 tối đa 100 MiB và 600 giây audio sau giải mã. Có
 ## Kiểm chứng
 
 ```bash
-python -m pytest
+PYTHONPATH="$PWD/backend" python -m pytest
 ```
 
 Các kiểm thử kiểm tra audio hỏng, resample, tín hiệu ở phần cuối file dài, timestamp, lưu lỗi và không ghi đè kết quả. Có kiểm tra feature extractor thật và native generation của Whisper với model tí hon khởi tạo ngẫu nhiên/token ép sẵn để kiểm chứng chạy qua 30 giây; chúng **không chứng minh độ chính xác nhận dạng lời nói** và không tải pretrained model.
 
-## Tài liệu và việc tiếp theo
+## Việc tiếp theo
 
-- [Tải FLEURS tiếng Việt: audio và transcript](docs/FLEURS_VI.md).
-- [Kế hoạch phát triển BTL — ưu tiên hiện tại](docs/BTL_PLAN_VI.md).
-- [Hướng dẫn từng bước cho người mới](docs/GETTING_STARTED_VI.md).
-- [Môi trường và kết quả kiểm chứng hiện tại](docs/environment.md).
-- [Pipeline và sơ đồ luồng dự án](docs/ASR_PIPELINE_VI.md).
-- [Kế hoạch chi tiết](docs/ASR_PROJECT_PLAN_VI.md).
-
-Các bước tiếp theo trong kế hoạch BTL là đánh giá chất lượng nhận dạng trên nhiều bản ghi và hoàn thiện báo cáo.
+Đánh giá chất lượng nhận dạng trên nhiều bản ghi và hoàn thiện báo cáo.
