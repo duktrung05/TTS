@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi" data-view="upload">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121521">
+  <title>Chép lời tiếng Việt</title>
+  <link rel="stylesheet" href="/live/styles.css">
+  <script>document.documentElement.dataset.view = location.pathname === "/live/" ? "live" : "upload";</script>
+  <script type="module" src="/live/workspace.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        Chép lời tiếng Việt
+      </a>
+      <nav class="demo-modes" aria-label="Chế độ chép lời">
+        <a href="/" data-view-option="upload">Tải tệp</a>
+        <a href="/live/" data-view-option="live">Chia sẻ tab YouTube</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <header class="page-header">
+      <div>
+        <h1 data-mode="upload">Chép lời từ tệp</h1>
+        <p data-mode="upload">Chọn tệp WAV, MP3 hoặc MP4 có âm thanh. Tối đa 5 phút và 100 MiB mỗi tệp.</p>
+        <h1 data-mode="live">Chép lời từ YouTube</h1>
+        <p data-mode="live">Mở YouTube ở tab Chrome khác. Khi chọn tab, bật <strong>Chia sẻ âm thanh của tab</strong>.</p>
+      </div>
+      <output id="status" data-state="idle" aria-live="polite">Chờ chọn tệp</output>
+    </header>
+
+    <div class="workspace-grid">
+      <section class="panel" aria-labelledby="source-heading">
+        <div class="panel-heading">
+          <h2 id="source-heading"><span data-mode="upload">Tệp nguồn</span><span data-mode="live">Tab đang chia sẻ</span></h2>
+          <span id="elapsed" class="elapsed" data-mode="live" aria-label="Thời lượng phiên">00:00</span>
+        </div>
+        <div class="upload-controls" data-mode="upload">
+          <input id="file" class="file-input" type="file" accept=".wav,.mp3,.mp4">
+          <label id="file-drop" class="file-drop" for="file">
+            <span class="empty-icon screen-icon" aria-hidden="true"></span>
+            <span><strong id="file-label">Chọn tệp trên máy</strong><span id="file-detail">hoặc kéo thả tệp vào đây</span></span>
+          </label>
+        </div>
+        <div id="video-preview" class="preview">
+          <div id="preview-placeholder">
+            <span class="empty-icon screen-icon" aria-hidden="true"></span>
+            <span>Chưa chia sẻ tab</span>
+          </div>
+          <video id="preview" playsinline hidden></video>
+        </div>
+        <div class="audio-level" data-mode="live">
+          <label for="level">Mức âm thanh</label>
+          <meter id="level" min="0" max="100" value="0"></meter>
+        </div>
+        <div class="actions" data-mode="live">
+          <button id="start" class="primary" type="button">Chia sẻ tab</button>
+          <button id="stop" class="secondary" type="button" disabled><span class="stop-icon" aria-hidden="true"></span>Dừng</button>
+        </div>
+        <div class="record-row" data-mode="live">
+          <label class="record-option"><input id="record" type="checkbox"> Lưu bản quay</label>
+          <a id="recording-download" class="download" hidden>Tải bản quay</a>
+        </div>
+        <div class="upload-controls" data-mode="upload">
+          <audio id="file-audio" controls preload="metadata" hidden></audio>
+          <div id="video-audio" class="audio-preview" hidden>
+            <p>Nghe riêng âm thanh từ video</p>
+            <audio id="video-audio-player" controls preload="metadata"></audio>
+          </div>
+          <details class="details">
+            <summary>Gợi ý tên riêng, thuật ngữ</summary>
+            <label for="vocabulary">Cụm từ cách nhau bằng dấu phẩy</label>
+            <input id="vocabulary" type="text" maxlength="200">
+          </details>
+          <div class="actions">
+            <button id="recognize" class="primary" type="button" disabled>Nhận dạng</button>
+          </div>
+        </div>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+      </section>
+
+      <section class="panel transcript" aria-labelledby="transcript-heading">
+        <div class="panel-heading">
+          <div>
+            <h2 id="transcript-heading">Bản chép lời</h2>
+            <p id="transcript-hint" class="transcript-hint">Mốc tính từ đầu tệp.</p>
+          </div>
+          <button id="save-text" class="secondary" type="button" disabled>Tải TXT</button>
+        </div>
+        <div class="transcript-modes" role="group" aria-label="Chế độ hiển thị bản chép">
+          <button id="read-mode" type="button" aria-pressed="true">Đọc theo đoạn</button>
+          <button id="edit-mode" type="button" aria-pressed="false" disabled>Chỉnh sửa</button>
+        </div>
+        <div id="transcript-reading" class="transcript-body">
+          <p id="empty-transcript">Chọn tệp rồi bấm Nhận dạng.</p>
+          <ol id="segments" aria-label="Các đoạn nhận dạng" role="list" aria-live="polite" tabindex="0" hidden></ol>
+        </div>
+        <textarea id="editor" aria-label="Nội dung bản chép" spellcheck="false" hidden></textarea>
+        <details id="diagnostics" class="details" hidden>
+          <summary>Kiểm tra âm thanh model đã nghe</summary>
+          <p id="signal-levels"></p>
+          <audio id="normalized-audio" controls preload="none" hidden></audio>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

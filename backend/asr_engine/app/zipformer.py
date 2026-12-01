@@ -1,5 +1,8 @@
 """Vietnamese offline transducer used by the Streamlit demo."""
 
+from contextlib import contextmanager
+from functools import partial
+from importlib.metadata import version
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -62,7 +65,8 @@ def decode_window(recognizer, hotwords, samples):
     return stream.result
 
 
-def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, threads: int):
+@contextmanager
+def open_zipformer(model_dir: Path, *, vocabulary: str, threads: int):
     try:
         import sentencepiece as spm
         import sherpa_onnx
@@ -82,8 +86,6 @@ def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, 
     phrases = [" ".join(re.findall(r"[^\W_]+", phrase)) for phrase in
                re.split(r"[,;\n]", unicodedata.normalize("NFC", vocabulary).upper())]
     hotwords = "/".join(filter(None, phrases))
-    started = time.perf_counter()
-    segments = []
     try:
         with TemporaryDirectory() as tmp:
             tokenizer = spm.SentencePieceProcessor(model_file=str(model_dir / "bpe.model"))
@@ -100,32 +102,43 @@ def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, 
                 **paths, tokens=str(tokens), num_threads=threads, sample_rate=SAMPLE_RATE,
                 decoding_method="modified_beam_search", max_active_paths=4, **options,
             )
-            loaded = time.perf_counter()
-            for start, end in audio_windows(audio.samples):
-                samples = audio.samples[start:end]
-                result = decode_window(recognizer, hotwords, samples)
-                text = result.text.strip()
-                if not text:
-                    continue
-                windows = [(start, end, text)]
-                split = missed_speech_split(samples, result.timestamps)
-                if split is not None:
-                    before = decode_window(recognizer, hotwords, samples[:split]).text.strip()
-                    after = decode_window(recognizer, hotwords, samples[split:]).text.strip()
-                    if before and after and len(before.split()) + len(after.split()) >= len(text.split()) + 3:
-                        windows = [(start, start + split, before), (start + split, end, after)]
-                for segment_start, segment_end, segment_text in windows:
-                    segments.append({"segment_id": len(segments) + 1, "text": segment_text.lower(),
-                                     "start": segment_start / SAMPLE_RATE, "end": segment_end / SAMPLE_RATE})
+            yield partial(decode_window, recognizer, hotwords)
     except (ImportError, ValueError, OSError, RuntimeError) as exc:
         raise ASRError(f"Không chạy được bộ nhận dạng Zipformer: {exc}") from exc
+
+
+def recognize_window(decode, samples):
+    result = decode(samples)
+    text = result.text.strip()
+    if not text:
+        return []
+
+    split = missed_speech_split(samples, result.timestamps)
+    if split is not None:
+        before = decode(samples[:split]).text.strip()
+        after = decode(samples[split:]).text.strip()
+        if before and after and len(before.split()) + len(after.split()) >= len(text.split()) + 3:
+            return [(0, split, before.lower()), (split, len(samples), after.lower())]
+    return [(0, len(samples), text.lower())]
+
+
+def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, threads: int):
+    started = time.perf_counter()
+    segments = []
+    with open_zipformer(model_dir, vocabulary=vocabulary, threads=threads) as decode:
+        loaded = time.perf_counter()
+        for start, end in audio_windows(audio.samples):
+            for left, right, text in recognize_window(decode, audio.samples[start:end]):
+                segments.append({"segment_id": len(segments) + 1, "text": text,
+                                 "start": (start + left) / SAMPLE_RATE,
+                                 "end": (start + right) / SAMPLE_RATE})
     elapsed = time.perf_counter() - loaded
     duration = audio.metadata["duration_seconds"]
     return {
         "text": " ".join(s["text"] for s in segments), "segments": segments,
         "language_code": "vi", "duration_seconds": duration,
         "model": {"id": model_dir.name, "local_checkpoint": str(model_dir.resolve()),
-                  "runtime": "sherpa-onnx", "version": sherpa_onnx.__version__, "device": "cpu"},
+                  "runtime": "sherpa-onnx", "version": version("sherpa-onnx"), "device": "cpu"},
         "generation": {"decoding_method": "modified_beam_search", "max_active_paths": 4,
                        "threads": threads, "vocabulary": vocabulary},
         "timings": {"model_load_seconds": loaded - started, "inference_seconds": elapsed,

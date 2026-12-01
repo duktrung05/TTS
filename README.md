@@ -10,26 +10,29 @@ CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG,
 
 | Thư mục | Tìm gì ở đây |
 |---|---|
-| `frontend/` | Giao diện Streamlit, chọn file, nghe lại, xem và tải bản chép |
+| `frontend/` | Giao diện HTML cho tải tệp và chia sẻ tab, xem và tải bản chép |
 | `backend/asr_engine/` | CLI và lõi Python xử lý âm thanh, gọi model, lưu kết quả |
 | `backend/scripts/`, `backend/tests/` | Chuẩn bị dữ liệu và kiểm thử backend |
 | `data/` | Các bản ghi đầu vào |
 | `models/`, `outputs/` | Checkpoint và kết quả theo từng lần chạy |
 | `docs/` | Sơ đồ pipeline và hướng dẫn |
 
-Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engine/app/pipeline.py). Khi sửa giao diện, mở [app.py](frontend/app.py). Xem [sơ đồ và thứ tự gọi hàm](docs/ASR_PIPELINE_VI.md).
+Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engine/app/pipeline.py). Cả hai chế độ dùng [template HTML](frontend/live/index.html). Xem [sơ đồ và thứ tự gọi hàm](docs/ASR_PIPELINE_VI.md).
 
 ## Demo trên trình duyệt
 
 Từ thư mục dự án, chạy lệnh sau rồi mở http://127.0.0.1:8501 trên cùng máy.
 
 ```bash
-PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501 --server.maxUploadSize 100
+PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m uvicorn frontend.live_app:app --host 127.0.0.1 --port 8501
 ```
 
-Chọn tệp WAV, MP3 hoặc MP4 trên máy rồi bấm **Nhận dạng**. Demo dùng một mô hình Zipformer tiếng Việt chạy trên CPU. Có thể nhập tên riêng trong **Gợi ý tên riêng, thuật ngữ**, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
+Hai chế độ dùng chung template HTML/CSS trên cổng 8501 và mô hình Zipformer tiếng Việt trên CPU.
 
-Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Streamlit bằng Python của môi trường vừa cài.
+- Trong chế độ **Tải tệp**, chọn tệp WAV, MP3 hoặc MP4 rồi bấm **Nhận dạng**. Bạn có thể nhập từ gợi ý, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
+- Trong chế độ **Chia sẻ tab YouTube** (`/live/`), mở YouTube trong tab Chrome khác, bấm **Chia sẻ tab**, chọn tab đó và bật chia sẻ âm thanh. WebSocket gửi tiếng đến backend và bản chép hiện theo từng đoạn. Có thể bật **Lưu bản quay** trước khi chia sẻ để tải hình và tiếng sau khi dừng. Mỗi phiên dài tối đa 5 phút. Mốc tính từ lúc bắt đầu chia sẻ tab.
+
+Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Uvicorn bằng Python của môi trường vừa cài.
 
 ```bash
 python -m pip install -e '.[demo]' huggingface_hub
