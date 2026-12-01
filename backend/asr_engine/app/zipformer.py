@@ -13,18 +13,53 @@ from .errors import ASRError
 
 
 def audio_windows(samples):
-    # Bound encoder memory on long uploads. Cut within a low-energy 100 ms
-    # interval, and keep every original sample on exactly one side of the cut.
+    # Shorter windows reduce dropped speech in long recordings with speaker changes.
+    # Cut within a low-energy 100 ms interval and keep every original sample.
     start = 0
     frame = SAMPLE_RATE // 10
-    while len(samples) - start > 31 * SAMPLE_RATE:
-        search = start + 25 * SAMPLE_RATE
-        frames = samples[search:start + 30 * SAMPLE_RATE].reshape(-1, frame)
+    while len(samples) - start > 21 * SAMPLE_RATE:
+        search = start + 15 * SAMPLE_RATE
+        frames = samples[search:start + 20 * SAMPLE_RATE].reshape(-1, frame)
         quietest = int(np.argmin(np.mean(frames ** 2, axis=1)))
         end = search + quietest * frame + frame // 2
         yield start, end
         start = end
     yield start, len(samples)
+
+
+def missed_speech_split(samples, timestamps):
+    if len(timestamps) < 2:
+        return None
+    gaps = np.diff(timestamps)
+    gap = int(np.argmax(gaps))
+    if not 3 <= gaps[gap] <= len(samples) / SAMPLE_RATE:
+        return None
+
+    left, right = (round(timestamp * SAMPLE_RATE) for timestamp in timestamps[gap:gap + 2])
+    frame = SAMPLE_RATE // 4
+    interior = samples[left + frame:right - frame]
+    interior_frames = interior[:len(interior) // frame * frame].reshape(-1, frame)
+    # Ignore pauses without sustained audio and leave room for both subwindows.
+    if np.count_nonzero(np.mean(interior_frames ** 2, axis=1) >= 10 ** (-45 / 10)) < 6:
+        return None
+
+    frame = SAMPLE_RATE // 10
+    start = max(frame, right - 7 * frame)
+    end = min(len(samples) - frame, right + frame)
+    if end - start < frame:
+        return None
+    frames = samples[start:start + (end - start) // frame * frame].reshape(-1, frame)
+    quietest = int(np.argmin(np.mean(frames ** 2, axis=1)))
+    return start + quietest * frame + frame // 2
+
+
+def decode_window(recognizer, hotwords, samples):
+    stream = recognizer.create_stream(hotwords or None)
+    if len(samples) < SAMPLE_RATE // 2:
+        samples = np.pad(samples, (0, SAMPLE_RATE // 2 - len(samples)))
+    stream.accept_waveform(SAMPLE_RATE, samples)
+    recognizer.decode_stream(stream)
+    return stream.result
 
 
 def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, threads: int):
@@ -67,16 +102,21 @@ def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, 
             )
             loaded = time.perf_counter()
             for start, end in audio_windows(audio.samples):
-                stream = recognizer.create_stream(hotwords or None)
                 samples = audio.samples[start:end]
-                if len(samples) < SAMPLE_RATE // 2:
-                    samples = np.pad(samples, (0, SAMPLE_RATE // 2 - len(samples)))
-                stream.accept_waveform(SAMPLE_RATE, samples)
-                recognizer.decode_stream(stream)
-                text = stream.result.text.strip().lower()
-                if text:
-                    segments.append({"segment_id": len(segments) + 1, "text": text,
-                                     "start": start / SAMPLE_RATE, "end": end / SAMPLE_RATE})
+                result = decode_window(recognizer, hotwords, samples)
+                text = result.text.strip()
+                if not text:
+                    continue
+                windows = [(start, end, text)]
+                split = missed_speech_split(samples, result.timestamps)
+                if split is not None:
+                    before = decode_window(recognizer, hotwords, samples[:split]).text.strip()
+                    after = decode_window(recognizer, hotwords, samples[split:]).text.strip()
+                    if before and after and len(before.split()) + len(after.split()) >= len(text.split()) + 3:
+                        windows = [(start, start + split, before), (start + split, end, after)]
+                for segment_start, segment_end, segment_text in windows:
+                    segments.append({"segment_id": len(segments) + 1, "text": segment_text.lower(),
+                                     "start": segment_start / SAMPLE_RATE, "end": segment_end / SAMPLE_RATE})
     except (ImportError, ValueError, OSError, RuntimeError) as exc:
         raise ASRError(f"Không chạy được bộ nhận dạng Zipformer: {exc}") from exc
     elapsed = time.perf_counter() - loaded

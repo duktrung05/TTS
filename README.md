@@ -27,7 +27,7 @@ Từ thư mục dự án, chạy lệnh sau rồi mở http://127.0.0.1:8501 tr�
 PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501 --server.maxUploadSize 100
 ```
 
-Chọn **Dùng mẫu** hoặc **Tải tệp lên** rồi bấm **Nhận dạng**. Demo dùng một mô hình Zipformer tiếng Việt chạy trên CPU. Có thể nhập tên riêng trong **Gợi ý tên riêng, thuật ngữ**, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
+Chọn tệp WAV, MP3 hoặc MP4 trên máy rồi bấm **Nhận dạng**. Demo dùng một mô hình Zipformer tiếng Việt chạy trên CPU. Có thể nhập tên riêng trong **Gợi ý tên riêng, thuật ngữ**, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
 
 Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Streamlit bằng Python của môi trường vừa cài.
 

@@ -61,8 +61,8 @@ Nếu toàn bộ mẫu chuẩn hóa bằng 0, backend trả văn bản rỗng, d
 **Nhánh Zipformer trên giao diện**
 
 1. Backend nạp ba thành phần ONNX INT8 gồm encoder, decoder và joiner. Từ `bpe.model`, SentencePiece cung cấp bảng token để sherpa-onnx giải mã. Cụm từ người dùng nhập được chuẩn hóa thành từ gợi ý cho bộ giải mã.
-2. Nếu phần âm thanh còn lại dài hơn 31 giây, backend tìm khung 100 ms có năng lượng thấp nhất trong khoảng từ giây 25 đến 30 tính từ đầu phần đó. Hàm cắt tại giữa khung, rồi lặp lại từ điểm cắt. Các cửa sổ nối tiếp nhau và bao phủ hết bản thu. Với cửa sổ ngắn hơn 0,5 giây, backend đệm thêm số 0 khi đưa vào mô hình.
-3. Mỗi cửa sổ được giải mã trên CPU bằng `modified_beam_search`, với tối đa bốn phương án đang xét. Backend lấy văn bản chữ thường của các cửa sổ có kết quả và ghép theo thứ tự. Trường `start` và `end` chỉ biên cửa sổ trên bản thu gốc. Ví dụ, một câu có khoảng im lặng đầu file vẫn có thể mang mốc bắt đầu 0 giây. [Bộ nhận dạng Zipformer](../backend/asr_engine/app/zipformer.py)
+2. Nếu phần âm thanh còn lại dài hơn 21 giây, backend tìm khung 100 ms có năng lượng thấp nhất trong khoảng từ giây 15 đến 20 tính từ đầu phần đó. Hàm cắt tại giữa khung, rồi lặp lại từ điểm cắt. Các cửa sổ nối tiếp nhau và bao phủ hết bản thu. Với cửa sổ ngắn hơn 0,5 giây, backend đệm thêm số 0 khi đưa vào mô hình.
+3. Mỗi cửa sổ được giải mã trên CPU bằng `modified_beam_search`, với tối đa bốn phương án đang xét. Nếu có khoảng từ 3 giây trở lên giữa hai token mà vẫn còn tín hiệu âm thanh, backend có thể thử chia cửa sổ ở một điểm năng lượng thấp và giải mã lại hai phần. Backend lấy văn bản chữ thường của các cửa sổ có kết quả và ghép theo thứ tự. Trường `start` và `end` chỉ biên cửa sổ trên bản thu gốc. Ví dụ, một câu có khoảng im lặng đầu file vẫn có thể mang mốc bắt đầu 0 giây. [Bộ nhận dạng Zipformer](../backend/asr_engine/app/zipformer.py)
 
 **Nhánh Whisper/PhoWhisper trên CLI**
 
