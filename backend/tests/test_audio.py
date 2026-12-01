@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from types import SimpleNamespace
 import wave
 
@@ -115,8 +116,30 @@ def test_media_reports_missing_ffmpeg(tmp_path, monkeypatch, suffix):
     path = tmp_path / f"source{suffix}"
     path.write_bytes(b"some media bytes")
     monkeypatch.setattr("asr_engine.app.audio.shutil.which", lambda _: None)
+    monkeypatch.setattr("asr_engine.app.audio.sys.executable", str(tmp_path / "python.exe"))
     with pytest.raises(ASRError, match="Cài ffmpeg"):
         load_audio(path)
+
+
+def test_mp3_decodes_with_ffmpeg_beside_python_without_path(tmp_path, monkeypatch):
+    from asr_engine.app.audio import find_ffmpeg
+
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        pytest.skip("ffmpeg executable is required")
+    source = make_wav(tmp_path / "source.wav", seconds=0.75)
+    mp3 = tmp_path / "source.mp3"
+    subprocess.run([
+        ffmpeg, "-nostdin", "-v", "error", "-i", str(source), str(mp3),
+    ], check=True, timeout=30)
+
+    # Reproduce launching a venv interpreter directly, with no activated PATH.
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(sys, "executable", str(Path(ffmpeg).parent / "python.exe"))
+    audio = load_audio(mp3)
+    assert audio.metadata["decoder"] == "ffmpeg"
+    assert audio.metadata["duration_seconds"] == pytest.approx(0.75, abs=0.05)
+    assert np.max(np.abs(audio.samples)) > 0.05
 
 
 @pytest.mark.parametrize("suffix", [".mp3", ".mp4"])

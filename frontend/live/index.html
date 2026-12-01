@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121521">
-  <title>Chép lời tiếng Việt</title>
+  <title>ASR</title>
   <link rel="stylesheet" href="/live/styles.css">
   <script>document.documentElement.dataset.view = location.pathname === "/live/" ? "live" : "upload";</script>
   <script type="module" src="/live/workspace.js"></script>
@@ -14,11 +14,11 @@
     <div class="topbar-inner">
       <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        Chép lời tiếng Việt
+        ASR
       </a>
       <nav class="demo-modes" aria-label="Chế độ chép lời">
         <a href="/" data-view-option="upload">Tải tệp</a>
-        <a href="/live/" data-view-option="live">Chia sẻ tab YouTube</a>
+        <a href="/live/" data-view-option="live">Âm thanh từ tab</a>
       </nav>
     </div>
   </header>
@@ -28,8 +28,8 @@
       <div>
         <h1 data-mode="upload">Chép lời từ tệp</h1>
         <p data-mode="upload">Chọn tệp WAV, MP3 hoặc MP4 có âm thanh. Tối đa 5 phút và 100 MiB mỗi tệp.</p>
-        <h1 data-mode="live">Chép lời từ YouTube</h1>
-        <p data-mode="live">Mở YouTube ở tab Chrome khác. Khi chọn tab, bật <strong>Chia sẻ âm thanh của tab</strong>.</p>
+        <h1 data-mode="live">Chép lời từ tab trình duyệt</h1>
+        <p data-mode="live">Mở nội dung có tiếng nói ở tab Chrome khác. Khi chọn tab, bật <strong>Chia sẻ âm thanh của tab</strong>.</p>
       </div>
       <output id="status" data-state="idle" aria-live="polite">Chờ chọn tệp</output>
     </header>

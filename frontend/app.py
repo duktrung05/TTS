@@ -122,9 +122,9 @@ def render_transcript(result, folder, is_video):
 
 
 def main():
-    st.set_page_config(page_title="Chép lời tiếng Việt", page_icon="🎙️", layout="wide")
+    st.set_page_config(page_title="ASR", page_icon="🎙️", layout="wide")
     st.html(Path(__file__).with_name("styles.css"))
-    st.title("Chép lời tiếng Việt")
+    st.title("ASR")
 
     with st.container(key="workspace"):
         source, transcript = st.columns([1, 1.7], gap="medium")

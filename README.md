@@ -20,6 +20,15 @@ Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engi
 
 ## Demo trên trình duyệt
 
+Trên Windows, chạy thủ công từ thư mục gốc dự án bằng PowerShell:
+
+```powershell
+$env:PYTHONPATH = "$PWD/backend"
+.\.venv\Scripts\python.exe -m uvicorn frontend.live_app:app --host 127.0.0.1 --port 8501
+```
+
+Mở http://127.0.0.1:8501/ sau khi server khởi động. Nhấn `Ctrl+C` trong terminal để dừng. Backend tìm FFmpeg trong PATH hoặc cạnh Python đang chạy, kể cả khi môi trường `.venv` chưa được kích hoạt.
+
 Từ thư mục dự án, chạy lệnh sau rồi mở http://127.0.0.1:8501 trên cùng máy.
 
 ```bash
@@ -29,7 +38,7 @@ PYTHONPATH="$PWD/backend" python -m uvicorn frontend.live_app:app --host 127.0.0
 Hai chế độ dùng chung template HTML/CSS trên cổng 8501 và mô hình Zipformer tiếng Việt trên CPU.
 
 - Trong chế độ **Tải tệp**, chọn tệp WAV, MP3 hoặc MP4 rồi bấm **Nhận dạng**. Bạn có thể nhập từ gợi ý, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
-- Trong chế độ **Chia sẻ tab YouTube** (`/live/`), mở YouTube trong tab Chrome khác, bấm **Chia sẻ tab**, chọn tab đó và bật chia sẻ âm thanh. WebSocket gửi tiếng đến backend và bản chép hiện theo từng đoạn. Có thể bật **Lưu bản quay** trước khi chia sẻ để tải hình và tiếng sau khi dừng. Mỗi phiên dài tối đa 5 phút. Mốc tính từ lúc bắt đầu chia sẻ tab.
+- Trong chế độ **Âm thanh từ tab** (`/live/`), mở nội dung có tiếng nói trong tab Chrome khác, bấm **Chia sẻ tab**, chọn tab đó và bật chia sẻ âm thanh. WebSocket gửi tiếng đến backend và bản chép hiện theo từng đoạn. Có thể bật **Lưu bản quay** trước khi chia sẻ để tải hình và tiếng sau khi dừng. Mỗi phiên dài tối đa 5 phút. Mốc tính từ lúc bắt đầu chia sẻ tab.
 
 Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Uvicorn bằng Python của môi trường vừa cài.
 
@@ -88,7 +97,7 @@ python -m asr_engine doctor
 
 Lệnh PyTorch trên dành cho CPU. Khi triển khai GPU, chọn bản PyTorch/driver tương thích với máy rồi kiểm tra lại `doctor`; số đo trong workspace không đại diện cho máy của bạn. Trên Windows, kích hoạt bằng `.venv\Scripts\Activate.ps1` trong PowerShell.
 
-SciPy đọc và resample WAV. MP3 và MP4 cần `ffmpeg` trong PATH. Trên Ubuntu có thể cài bằng `sudo apt install ffmpeg`. Với MP4, CLI dùng track âm thanh đầu tiên và giữ khoảng trễ đầu track để timestamp khớp với timeline video.
+SciPy đọc và resample WAV. MP3 và MP4 cần `ffmpeg` trong PATH hoặc cạnh Python đang chạy. Trên Ubuntu có thể cài bằng `sudo apt install ffmpeg`. Với MP4, CLI dùng track âm thanh đầu tiên và giữ khoảng trễ đầu track để timestamp khớp với timeline video.
 
 ## Kết quả và cấu hình mỗi lần chạy
 
@@ -115,6 +124,16 @@ PYTHONPATH="$PWD/backend" python -m pytest
 ```
 
 Các kiểm thử kiểm tra audio hỏng, resample, tín hiệu ở phần cuối file dài, timestamp, lưu lỗi và không ghi đè kết quả. Có kiểm tra feature extractor thật và native generation của Whisper với model tí hon khởi tạo ngẫu nhiên/token ép sẵn để kiểm chứng chạy qua 30 giây; chúng **không chứng minh độ chính xác nhận dạng lời nói** và không tải pretrained model.
+
+## Công cụ hỗ trợ và báo cáo
+
+- `backend/scripts/audit_local_fleurs.py`: kiểm tra checksum, manifest và các tệp WAV/TXT của dữ liệu FLEURS cục bộ; cần thư viện dữ liệu trong nhóm `[data]`.
+- `backend/scripts/prepare_home_assets.py`: chuẩn bị FFmpeg, bản sao checkpoint và mẫu MP3/MP4 từ dữ liệu cục bộ đã có. Cần thêm `imageio-ffmpeg`, thư viện model và dữ liệu/checkpoint tương ứng; script không tự tải toàn bộ tài nguyên.
+- `backend/scripts/run_with_doh.py`: chạy một module hoặc script Python với bộ phân giải DNS qua HTTPS trong riêng tiến trình đó. Chỉ dùng khi cần xử lý lỗi DNS; không sửa cấu hình DNS của Windows.
+- [Báo cáo đồ án Word ngày 01/12/2026](output/docx/bao_cao_do_an_ASR_2026-12-01.docx).
+- [Báo cáo kiểm chứng PDF ngày 30/11/2026](output/pdf/bao_cao_tts_asr_verified_2026-11-30.pdf).
+
+Các báo cáo mô tả trạng thái tại ngày ghi trên tên tệp. Hướng dẫn chạy hiện tại nằm trong README này. Dữ liệu, checkpoint, môi trường Python và kết quả chạy trong `outputs/` được giữ ở máy, không đưa lên Git.
 
 ## Việc tiếp theo
 

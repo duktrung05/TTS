@@ -7,6 +7,7 @@ from math import gcd, isfinite, log10
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import warnings
 import wave
 
@@ -82,11 +83,22 @@ def _read_wav(path: Path) -> tuple[int, np.ndarray]:
         raise ASRError(f"Không đọc được WAV hợp lệ: {exc}") from exc
 
 
+def find_ffmpeg() -> str | None:
+    """Also support a venv Python launched without activating its Scripts/bin PATH."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    local = Path(sys.executable).parent / name
+    return str(local) if local.is_file() else None
+
+
 def _decode_with_ffmpeg(path: Path, max_duration: float) -> np.ndarray:
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = find_ffmpeg()
     if not ffmpeg:
         raise ASRError(
-            "Đọc MP3/MP4 cần ffmpeg trong PATH. Cài ffmpeg hoặc thử file WAV trước."
+            "Đọc MP3/MP4 cần ffmpeg trong PATH hoặc cạnh Python đang chạy. "
+            "Cài ffmpeg hoặc thử file WAV trước."
         )
     is_video = path.suffix.lower() == ".mp4"
     command = [ffmpeg, "-nostdin", "-v", "error", "-xerror"]

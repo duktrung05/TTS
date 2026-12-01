@@ -161,7 +161,7 @@ async function start() {
     const audioTracks = session.stream.getAudioTracks();
     const surface = videoTrack.getSettings().displaySurface;
     if ((surface && surface !== "browser") || !audioTracks.length) {
-      throw new Error("Chọn tab YouTube và bật Chia sẻ âm thanh của tab.");
+      throw new Error("Chọn tab có âm thanh và bật Chia sẻ âm thanh của tab.");
     }
 
     status("waiting", "Đang kết nối");

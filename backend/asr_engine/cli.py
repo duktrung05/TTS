@@ -10,6 +10,7 @@ import shutil
 import sys
 
 from . import __version__
+from .app.audio import find_ffmpeg
 from .app.errors import ASRError
 from .app.recognizer import DEFAULT_MODEL
 
@@ -32,11 +33,11 @@ def doctor() -> dict:
     return {
         "python": platform.python_version(), "executable": sys.executable,
         "platform": platform.platform(), "packages": packages,
-        "ffmpeg": shutil.which("ffmpeg"), "ffprobe": shutil.which("ffprobe"),
+        "ffmpeg": find_ffmpeg(), "ffprobe": shutil.which("ffprobe"),
         "cuda_available": cuda, "torch_error": torch_error,
         "default_device": "cuda" if cuda else "cpu", "default_model": DEFAULT_MODEL,
         "notes": [
-            "WAV inspection/preparation works without ffmpeg. MP3 and MP4 need ffmpeg in PATH.",
+            "WAV inspection/preparation works without ffmpeg. MP3 and MP4 need ffmpeg in PATH or beside the running Python.",
             "This checks libraries and hardware, not pretrained weights or recognition accuracy.",
         ],
     }
