@@ -1,0 +1,46 @@
+{
+  "complete": true,
+  "device": "cuda",
+  "baseline": "vivos-test-phowhisper-cuda.metrics.json",
+  "change": "return_timestamps=False, return_segments=False. Score normalized text directly.",
+  "processed": 760,
+  "success": 760,
+  "failed": 0,
+  "empty_ready": 0,
+  "audio_s": 2685.5445624999998,
+  "successful_audio_s": 2685.5445624999998,
+  "successful_infer_s": 404.8595581999948,
+  "inference_rtf": 0.1507551071217776,
+  "all": {
+    "word": {
+      "s": 441,
+      "d": 23,
+      "i": 15,
+      "n": 7722,
+      "error_rate": 0.06203056203056203
+    },
+    "char": {
+      "s": 546,
+      "d": 172,
+      "i": 130,
+      "n": 25809,
+      "error_rate": 0.0328567553954047
+    }
+  },
+  "ready_only": {
+    "word": {
+      "s": 441,
+      "d": 23,
+      "i": 15,
+      "n": 7722,
+      "error_rate": 0.06203056203056203
+    },
+    "char": {
+      "s": 546,
+      "d": 172,
+      "i": 130,
+      "n": 25809,
+      "error_rate": 0.0328567553954047
+    }
+  }
+}

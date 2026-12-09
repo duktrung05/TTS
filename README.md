@@ -4,6 +4,8 @@ Chuyển file ghi âm tiếng Việt thành văn bản. Thư mục làm việc l
 
 **Phạm vi hiện tại: bài tập lớn (BTL).** Demo nhận WAV/MP3/MP4 hoặc âm thanh từ tab trình duyệt, hiển thị và tải bản chép lời bằng mô hình pretrained.
 
+Giao diện cho phép tải tệp tối đa 100 MiB và 5 phút, nhập tên riêng hoặc thuật ngữ gợi ý, chỉnh sửa bản chép và tải TXT. Luồng tải tệp cũng lưu JSON chứa văn bản, mốc thời gian theo đoạn và thông tin lần chạy.
+
 CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG, gọi Whisper/PhoWhisper và xuất TXT/JSON. Model mặc định là `vinai/PhoWhisper-small`. Transformers chạy trên CUDA nếu có, với CPU là phương án dự phòng khi dùng `--device auto`.
 
 ## Cấu trúc dự án
@@ -125,6 +127,21 @@ PYTHONPATH="$PWD/backend" python -m pytest
 
 Các kiểm thử kiểm tra audio hỏng, resample, tín hiệu ở phần cuối file dài, timestamp, lưu lỗi và không ghi đè kết quả. Có kiểm tra feature extractor thật và native generation của Whisper với model tí hon khởi tạo ngẫu nhiên/token ép sẵn để kiểm chứng chạy qua 30 giây; chúng **không chứng minh độ chính xác nhận dạng lời nói** và không tải pretrained model.
 
+## Đánh giá nhận dạng trên FLEURS và VIVOS
+
+Đợt đánh giá ngày 07/12/2026 chạy hai model trên cùng audio và bản chép tham chiếu của **1.617 bản ghi** thuộc toàn bộ tập test tiếng Việt của [FLEURS](https://huggingface.co/datasets/google/fleurs) và tập test của [VIVOS](https://huggingface.co/datasets/AILAB-VNUHCM/vivos). WER tính trên đơn vị tách theo khoảng trắng. CER tính theo ký tự sau khi bỏ khoảng trắng. Hai phép đo giữ dấu tiếng Việt và tính ca lỗi nhận dạng như bản chép rỗng.
+
+| Tập test | Bản ghi | Zipformer WER / CER | PhoWhisper-small WER / CER |
+| --- | ---: | ---: | ---: |
+| FLEURS tiếng Việt | 857 | 8,15% / 5,88% | 18,42% / 13,77% |
+| VIVOS | 760 | 4,25% / 2,40% | 31,75% / 22,38% |
+
+Zipformer chạy trên CPU. PhoWhisper-small chạy trên GPU và dùng cấu hình xuất timestamp của dự án. Một bản ghi FLEURS của PhoWhisper không trả bản chép do timestamp vượt thời lượng audio. Thời gian suy luận được lưu theo từng cấu hình thiết bị.
+
+Trong phép thử bổ sung trên cùng 760 bản ghi VIVOS, PhoWhisper-small đạt **6,20% WER và 3,29% CER** khi tắt đầu ra timestamp. Số lỗi chèn giảm từ 1.919 xuống 15 theo cách chấm trên.
+
+Xem [bảng điểm CSV](output/benchmark/2026-12-07/summary.csv), [kết quả chi tiết JSON](output/benchmark/2026-12-07/summary.json) và [phép thử tắt timestamp](output/benchmark/2026-12-07/vivos-phowhisper-no-timestamps.metrics.json). [Model card Zipformer](https://huggingface.co/hynt/ZipFormer-150M-CR-CTC-RNNT-6000h#training-data) có liệt kê FLEURS trong nguồn huấn luyện. Mức trùng ở cấp bản ghi test chưa được xác minh.
+
 ## Công cụ hỗ trợ và báo cáo
 
 - `backend/scripts/audit_local_fleurs.py`: kiểm tra checksum, manifest và các tệp WAV/TXT của dữ liệu FLEURS cục bộ; cần thư viện dữ liệu trong nhóm `[data]`.
@@ -137,4 +154,4 @@ Các báo cáo mô tả trạng thái tại ngày ghi trên tên tệp. Hướng
 
 ## Việc tiếp theo
 
-Đánh giá chất lượng nhận dạng trên nhiều bản ghi và hoàn thiện báo cáo.
+Đánh giá thêm trên bản ghi thực tế của người dùng và đo sai lệch mốc thời gian theo đoạn.

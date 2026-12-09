@@ -1,0 +1,505 @@
+{
+  "verification": "IDs, references, audio SHA-256 and edit distances checked for both models.",
+  "results": [
+    {
+      "dataset": "fleurs-vi-test",
+      "model": "zipformer",
+      "device": "cpu",
+      "utterances": 857,
+      "full_split": true,
+      "audio_seconds": 10813.68,
+      "ready": 857,
+      "failed": 0,
+      "empty_ready": 0,
+      "wer_percent": 8.151108719880098,
+      "cer_percent": 5.8794648336811095,
+      "wer_ready_only_percent": 8.151108719880098,
+      "cer_ready_only_percent": 5.8794648336811095
+    },
+    {
+      "dataset": "fleurs-vi-test",
+      "model": "phowhisper",
+      "device": "cuda",
+      "utterances": 857,
+      "full_split": true,
+      "audio_seconds": 10813.68,
+      "ready": 856,
+      "failed": 1,
+      "empty_ready": 0,
+      "wer_percent": 18.41589485415626,
+      "cer_percent": 13.770824731914704,
+      "wer_ready_only_percent": 18.217890438400495,
+      "cer_ready_only_percent": 13.533472826755883
+    },
+    {
+      "dataset": "vivos-test",
+      "model": "zipformer",
+      "device": "cpu",
+      "utterances": 760,
+      "full_split": true,
+      "audio_seconds": 2685.545,
+      "ready": 760,
+      "failed": 0,
+      "empty_ready": 0,
+      "wer_percent": 4.247604247604247,
+      "cer_percent": 2.4022627765508155,
+      "wer_ready_only_percent": 4.247604247604247,
+      "cer_ready_only_percent": 2.4022627765508155
+    },
+    {
+      "dataset": "vivos-test",
+      "model": "phowhisper",
+      "device": "cuda",
+      "utterances": 760,
+      "full_split": true,
+      "audio_seconds": 2685.545,
+      "ready": 760,
+      "failed": 0,
+      "empty_ready": 0,
+      "wer_percent": 31.753431753431755,
+      "cer_percent": 22.383664613119457,
+      "wer_ready_only_percent": 31.753431753431755,
+      "cer_ready_only_percent": 22.383664613119457
+    }
+  ],
+  "metrics": [
+    {
+      "dataset": "fleurs-vi-test",
+      "expected": 857,
+      "manifest": "data\\fleurs_vi_clean\\test.jsonl",
+      "manifest_sha256": "1941de47dd518043a8747bd4a32234120375d22220dce6b0e3a530b5d841aa2f",
+      "dataset_revision": "840b885ab2155e7f69f185c62ca4c3526eb7ffd0",
+      "model": "zipformer",
+      "checkpoint": "models\\ZipFormer-150M-CR-CTC-RNNT-6000h",
+      "device": "cpu",
+      "threads": 2,
+      "runtime": {
+        "sherpa-onnx": "2.0.1",
+        "sentencepiece": "0.2.3"
+      },
+      "jiwer": "4.0.0",
+      "hotwords": "",
+      "commit": "0c76a4ccea1ab2217ef5163f3d6d3c848ee8cec2",
+      "source_sha256": {
+        "audio.py": "75b935fede4f02c7f343fdefb09ab7de7305502c8e55ddb8752e6e98089de5e1",
+        "zipformer.py": "c849b4b21fee1f6813b9a78889b308383ba0bb5d9369bb7097845c3ca8ee5924",
+        "recognizer.py": "da462ec0d37afc2805e508f8c9f7c1ab0c3c9c770763f06c8785475a30823ed3"
+      },
+      "scoring": "NFC, lowercase, punctuation/underscore to space, collapse whitespace, retain accents. WER splits whitespace; CER removes whitespace. Decode failures are scored as empty.",
+      "processed": 857,
+      "success": 857,
+      "failed": 0,
+      "empty_ready": 0,
+      "audio_s": 10813.679999999988,
+      "successful_audio_s": 10813.679999999988,
+      "successful_infer_s": 809.1189164999962,
+      "inference_rtf": 0.07482364158177393,
+      "all": {
+        "word": {
+          "s": 1352,
+          "d": 128,
+          "i": 641,
+          "n": 26021,
+          "error_rate": 0.08151108719880097
+        },
+        "char": {
+          "s": 2272,
+          "d": 672,
+          "i": 2325,
+          "n": 89617,
+          "error_rate": 0.0587946483368111
+        }
+      },
+      "ready_only": {
+        "word": {
+          "s": 1352,
+          "d": 128,
+          "i": 641,
+          "n": 26021,
+          "error_rate": 0.08151108719880097
+        },
+        "char": {
+          "s": 2272,
+          "d": 672,
+          "i": 2325,
+          "n": 89617,
+          "error_rate": 0.0587946483368111
+        }
+      },
+      "complete": true,
+      "unique_source_ids": 347
+    },
+    {
+      "dataset": "fleurs-vi-test",
+      "expected": 857,
+      "manifest": "data\\fleurs_vi_clean\\test.jsonl",
+      "manifest_sha256": "1941de47dd518043a8747bd4a32234120375d22220dce6b0e3a530b5d841aa2f",
+      "dataset_revision": "840b885ab2155e7f69f185c62ca4c3526eb7ffd0",
+      "model": "phowhisper",
+      "checkpoint": "models\\PhoWhisper-small-clean",
+      "device": "cuda",
+      "threads": 4,
+      "runtime": {
+        "torch": "2.7.1+cu128",
+        "transformers": "5.17.0"
+      },
+      "jiwer": "4.0.0",
+      "hotwords": "",
+      "commit": "0c76a4ccea1ab2217ef5163f3d6d3c848ee8cec2",
+      "source_sha256": {
+        "audio.py": "75b935fede4f02c7f343fdefb09ab7de7305502c8e55ddb8752e6e98089de5e1",
+        "zipformer.py": "c849b4b21fee1f6813b9a78889b308383ba0bb5d9369bb7097845c3ca8ee5924",
+        "recognizer.py": "da462ec0d37afc2805e508f8c9f7c1ab0c3c9c770763f06c8785475a30823ed3"
+      },
+      "scoring": "NFC, lowercase, punctuation/underscore to space, collapse whitespace, retain accents. WER splits whitespace; CER removes whitespace. Decode failures are scored as empty.",
+      "processed": 857,
+      "success": 856,
+      "failed": 1,
+      "empty_ready": 0,
+      "audio_s": 10813.68,
+      "successful_audio_s": 10775.58,
+      "successful_infer_s": 1688.6705238999966,
+      "inference_rtf": 0.15671272673025458,
+      "all": {
+        "word": {
+          "s": 2092,
+          "d": 372,
+          "i": 2328,
+          "n": 26021,
+          "error_rate": 0.1841589485415626
+        },
+        "char": {
+          "s": 3651,
+          "d": 1906,
+          "i": 6784,
+          "n": 89617,
+          "error_rate": 0.13770824731914705
+        }
+      },
+      "ready_only": {
+        "word": {
+          "s": 2092,
+          "d": 309,
+          "i": 2328,
+          "n": 25958,
+          "error_rate": 0.18217890438400494
+        },
+        "char": {
+          "s": 3651,
+          "d": 1660,
+          "i": 6784,
+          "n": 89371,
+          "error_rate": 0.13533472826755882
+        }
+      },
+      "complete": true,
+      "unique_source_ids": 347
+    },
+    {
+      "dataset": "vivos-test",
+      "expected": 760,
+      "manifest": "data\\vivos_test\\test.jsonl",
+      "manifest_sha256": "216be84c22050092c7756a5943dd86cd83a7e9253bb48f35d9138d9a03d10990",
+      "dataset_revision": "851c7ed399625a22da0ddf4037c76fed830c30fe",
+      "model": "zipformer",
+      "checkpoint": "models\\ZipFormer-150M-CR-CTC-RNNT-6000h",
+      "device": "cpu",
+      "threads": 2,
+      "runtime": {
+        "sherpa-onnx": "2.0.1",
+        "sentencepiece": "0.2.3"
+      },
+      "jiwer": "4.0.0",
+      "hotwords": "",
+      "commit": "0c76a4ccea1ab2217ef5163f3d6d3c848ee8cec2",
+      "source_sha256": {
+        "audio.py": "75b935fede4f02c7f343fdefb09ab7de7305502c8e55ddb8752e6e98089de5e1",
+        "zipformer.py": "c849b4b21fee1f6813b9a78889b308383ba0bb5d9369bb7097845c3ca8ee5924",
+        "recognizer.py": "da462ec0d37afc2805e508f8c9f7c1ab0c3c9c770763f06c8785475a30823ed3"
+      },
+      "scoring": "NFC, lowercase, punctuation/underscore to space, collapse whitespace, retain accents. WER splits whitespace; CER removes whitespace. Decode failures are scored as empty.",
+      "processed": 760,
+      "success": 760,
+      "failed": 0,
+      "empty_ready": 0,
+      "audio_s": 2685.544562499993,
+      "successful_audio_s": 2685.544562499993,
+      "successful_infer_s": 236.48810129999538,
+      "inference_rtf": 0.08805964518415843,
+      "all": {
+        "word": {
+          "s": 275,
+          "d": 31,
+          "i": 22,
+          "n": 7722,
+          "error_rate": 0.042476042476042475
+        },
+        "char": {
+          "s": 343,
+          "d": 155,
+          "i": 122,
+          "n": 25809,
+          "error_rate": 0.024022627765508155
+        }
+      },
+      "ready_only": {
+        "word": {
+          "s": 275,
+          "d": 31,
+          "i": 22,
+          "n": 7722,
+          "error_rate": 0.042476042476042475
+        },
+        "char": {
+          "s": 343,
+          "d": 155,
+          "i": 122,
+          "n": 25809,
+          "error_rate": 0.024022627765508155
+        }
+      },
+      "complete": true,
+      "unique_source_ids": 760
+    },
+    {
+      "dataset": "vivos-test",
+      "expected": 760,
+      "manifest": "data\\vivos_test\\test.jsonl",
+      "manifest_sha256": "216be84c22050092c7756a5943dd86cd83a7e9253bb48f35d9138d9a03d10990",
+      "dataset_revision": "851c7ed399625a22da0ddf4037c76fed830c30fe",
+      "model": "phowhisper",
+      "checkpoint": "models\\PhoWhisper-small-clean",
+      "device": "cuda",
+      "threads": 4,
+      "runtime": {
+        "torch": "2.7.1+cu128",
+        "transformers": "5.17.0"
+      },
+      "jiwer": "4.0.0",
+      "hotwords": "",
+      "commit": "0c76a4ccea1ab2217ef5163f3d6d3c848ee8cec2",
+      "source_sha256": {
+        "audio.py": "75b935fede4f02c7f343fdefb09ab7de7305502c8e55ddb8752e6e98089de5e1",
+        "zipformer.py": "c849b4b21fee1f6813b9a78889b308383ba0bb5d9369bb7097845c3ca8ee5924",
+        "recognizer.py": "da462ec0d37afc2805e508f8c9f7c1ab0c3c9c770763f06c8785475a30823ed3"
+      },
+      "scoring": "NFC, lowercase, punctuation/underscore to space, collapse whitespace, retain accents. WER splits whitespace; CER removes whitespace. Decode failures are scored as empty.",
+      "processed": 760,
+      "success": 760,
+      "failed": 0,
+      "empty_ready": 0,
+      "audio_s": 2685.5445624999998,
+      "successful_audio_s": 2685.5445624999998,
+      "successful_infer_s": 810.4736983999987,
+      "inference_rtf": 0.30179119338296173,
+      "all": {
+        "word": {
+          "s": 484,
+          "d": 49,
+          "i": 1919,
+          "n": 7722,
+          "error_rate": 0.31753431753431755
+        },
+        "char": {
+          "s": 594,
+          "d": 255,
+          "i": 4928,
+          "n": 25809,
+          "error_rate": 0.22383664613119456
+        }
+      },
+      "ready_only": {
+        "word": {
+          "s": 484,
+          "d": 49,
+          "i": 1919,
+          "n": 7722,
+          "error_rate": 0.31753431753431755
+        },
+        "char": {
+          "s": 594,
+          "d": 255,
+          "i": 4928,
+          "n": 25809,
+          "error_rate": 0.22383664613119456
+        }
+      },
+      "complete": true,
+      "unique_source_ids": 760
+    }
+  ],
+  "fleurs_baseline_breakdown": {
+    "zipformer": {
+      "original_24": {
+        "processed": 24,
+        "success": 24,
+        "failed": 0,
+        "empty_ready": 0,
+        "audio_s": 281.7,
+        "successful_audio_s": 281.7,
+        "successful_infer_s": 18.29605839999863,
+        "inference_rtf": 0.06494873411430113,
+        "all": {
+          "word": {
+            "s": 42,
+            "d": 1,
+            "i": 30,
+            "n": 672,
+            "error_rate": 0.10863095238095238
+          },
+          "char": {
+            "s": 67,
+            "d": 13,
+            "i": 101,
+            "n": 2293,
+            "error_rate": 0.07893589184474488
+          }
+        },
+        "ready_only": {
+          "word": {
+            "s": 42,
+            "d": 1,
+            "i": 30,
+            "n": 672,
+            "error_rate": 0.10863095238095238
+          },
+          "char": {
+            "s": 67,
+            "d": 13,
+            "i": 101,
+            "n": 2293,
+            "error_rate": 0.07893589184474488
+          }
+        }
+      },
+      "additional_833": {
+        "processed": 833,
+        "success": 833,
+        "failed": 0,
+        "empty_ready": 0,
+        "audio_s": 10531.979999999983,
+        "successful_audio_s": 10531.979999999983,
+        "successful_infer_s": 790.8228580999976,
+        "inference_rtf": 0.07508776679218901,
+        "all": {
+          "word": {
+            "s": 1310,
+            "d": 127,
+            "i": 611,
+            "n": 25349,
+            "error_rate": 0.08079214170184228
+          },
+          "char": {
+            "s": 2205,
+            "d": 659,
+            "i": 2224,
+            "n": 87324,
+            "error_rate": 0.058265768860794286
+          }
+        },
+        "ready_only": {
+          "word": {
+            "s": 1310,
+            "d": 127,
+            "i": 611,
+            "n": 25349,
+            "error_rate": 0.08079214170184228
+          },
+          "char": {
+            "s": 2205,
+            "d": 659,
+            "i": 2224,
+            "n": 87324,
+            "error_rate": 0.058265768860794286
+          }
+        }
+      }
+    },
+    "phowhisper": {
+      "original_24": {
+        "processed": 24,
+        "success": 24,
+        "failed": 0,
+        "empty_ready": 0,
+        "audio_s": 281.7,
+        "successful_audio_s": 281.7,
+        "successful_infer_s": 32.71985890000042,
+        "inference_rtf": 0.11615143379481867,
+        "all": {
+          "word": {
+            "s": 62,
+            "d": 26,
+            "i": 39,
+            "n": 672,
+            "error_rate": 0.18898809523809523
+          },
+          "char": {
+            "s": 119,
+            "d": 108,
+            "i": 112,
+            "n": 2293,
+            "error_rate": 0.14784125599651113
+          }
+        },
+        "ready_only": {
+          "word": {
+            "s": 62,
+            "d": 26,
+            "i": 39,
+            "n": 672,
+            "error_rate": 0.18898809523809523
+          },
+          "char": {
+            "s": 119,
+            "d": 108,
+            "i": 112,
+            "n": 2293,
+            "error_rate": 0.14784125599651113
+          }
+        }
+      },
+      "additional_833": {
+        "processed": 833,
+        "success": 832,
+        "failed": 1,
+        "empty_ready": 0,
+        "audio_s": 10531.979999999983,
+        "successful_audio_s": 10493.879999999985,
+        "successful_infer_s": 1655.9506649999962,
+        "inference_rtf": 0.15780156291095368,
+        "all": {
+          "word": {
+            "s": 2030,
+            "d": 346,
+            "i": 2289,
+            "n": 25349,
+            "error_rate": 0.18403092824174525
+          },
+          "char": {
+            "s": 3532,
+            "d": 1798,
+            "i": 6672,
+            "n": 87324,
+            "error_rate": 0.1374421693921488
+          }
+        },
+        "ready_only": {
+          "word": {
+            "s": 2030,
+            "d": 283,
+            "i": 2289,
+            "n": 25286,
+            "error_rate": 0.18199794352606186
+          },
+          "char": {
+            "s": 3532,
+            "d": 1552,
+            "i": 6672,
+            "n": 87078,
+            "error_rate": 0.13500539745974874
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "dataset": "vivos-test",
+  "expected": 760,
+  "manifest": "data\\vivos_test\\test.jsonl",
+  "manifest_sha256": "216be84c22050092c7756a5943dd86cd83a7e9253bb48f35d9138d9a03d10990",
+  "dataset_revision": "851c7ed399625a22da0ddf4037c76fed830c30fe",
+  "model": "phowhisper",
+  "checkpoint": "models\\PhoWhisper-small-clean",
+  "device": "cuda",
+  "threads": 4,
+  "runtime": {
+    "torch": "2.7.1+cu128",
+    "transformers": "5.17.0"
+  },
+  "jiwer": "4.0.0",
+  "hotwords": "",
+  "commit": "0c76a4ccea1ab2217ef5163f3d6d3c848ee8cec2",
+  "source_sha256": {
+    "audio.py": "75b935fede4f02c7f343fdefb09ab7de7305502c8e55ddb8752e6e98089de5e1",
+    "zipformer.py": "c849b4b21fee1f6813b9a78889b308383ba0bb5d9369bb7097845c3ca8ee5924",
+    "recognizer.py": "da462ec0d37afc2805e508f8c9f7c1ab0c3c9c770763f06c8785475a30823ed3"
+  },
+  "scoring": "NFC, lowercase, punctuation/underscore to space, collapse whitespace, retain accents. WER splits whitespace; CER removes whitespace. Decode failures are scored as empty.",
+  "processed": 760,
+  "success": 760,
+  "failed": 0,
+  "empty_ready": 0,
+  "audio_s": 2685.5445624999998,
+  "successful_audio_s": 2685.5445624999998,
+  "successful_infer_s": 810.4736983999987,
+  "inference_rtf": 0.30179119338296173,
+  "all": {
+    "word": {
+      "s": 484,
+      "d": 49,
+      "i": 1919,
+      "n": 7722,
+      "error_rate": 0.31753431753431755
+    },
+    "char": {
+      "s": 594,
+      "d": 255,
+      "i": 4928,
+      "n": 25809,
+      "error_rate": 0.22383664613119456
+    }
+  },
+  "ready_only": {
+    "word": {
+      "s": 484,
+      "d": 49,
+      "i": 1919,
+      "n": 7722,
+      "error_rate": 0.31753431753431755
+    },
+    "char": {
+      "s": 594,
+      "d": 255,
+      "i": 4928,
+      "n": 25809,
+      "error_rate": 0.22383664613119456
+    }
+  },
+  "complete": true,
+  "unique_source_ids": 760
+}
