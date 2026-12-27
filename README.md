@@ -49,7 +49,11 @@ python -m pip install -e '.[demo]' huggingface_hub
 hf download hynt/ZipFormer-150M-CR-CTC-RNNT-6000h \
   encoder-epoch-11-avg-2.int8.onnx decoder-epoch-11-avg-2.int8.onnx joiner-epoch-11-avg-2.int8.onnx bpe.model \
   --revision 8c3d474d3d74cb247f4b8c7b0f8b48598ac8c1c6 --local-dir models/ZipFormer-150M-CR-CTC-RNNT-6000h
+curl -L -o models/ZipFormer-150M-CR-CTC-RNNT-6000h/silero_vad.onnx \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 ```
+
+`silero_vad.onnx` phát hiện tiếng nói. Đoạn chỉ có nhiễu hoặc khoảng lặng được bỏ qua để mô hình không sinh chữ thừa. Trên Windows PowerShell, dùng `curl.exe` thay cho `curl`, viết lệnh trên một dòng và bỏ dấu `\`.
 
 ## Chạy ngay trong workspace hiện tại
 
