@@ -7,7 +7,7 @@ from scipy.io import wavfile
 from asr_engine.app.audio import SAMPLE_RATE
 from asr_engine.app.errors import ASRError
 from asr_engine.app.pipeline import transcribe_file
-from asr_engine.app.zipformer import audio_windows, missed_speech_split
+from asr_engine.app.zipformer import audio_windows, decode_window, missed_speech_split
 
 
 def test_long_upload_preserves_samples_and_prefers_a_quiet_cut():
@@ -44,3 +44,28 @@ def test_demo_with_missing_checkpoint_records_failure(tmp_path):
     run = next(output.glob("*/run.json"))
     assert json.loads(run.read_text())["status"] == "failed"
     assert not (run.parent / "transcript.txt").exists()
+
+
+def test_windows_without_speech_never_reach_the_recognizer():
+    class Vad:
+        def __init__(self, speech):
+            self.speech = speech
+
+        def reset(self):
+            pass
+
+        def accept_waveform(self, block):
+            assert np.max(np.abs(block)) == pytest.approx(0.5)
+            assert len(block) == 512
+
+        def is_speech_detected(self):
+            return self.speech
+
+    class Recognizer:
+        def create_stream(self, _hotwords):
+            raise RuntimeError("decoded")
+
+    samples = np.full(1000, 0.001, dtype=np.float32)
+    assert decode_window(Recognizer(), Vad(False), samples).text == ""
+    with pytest.raises(RuntimeError, match="decoded"):
+        decode_window(Recognizer(), Vad(True), samples)

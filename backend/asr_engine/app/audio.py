@@ -77,6 +77,9 @@ def _read_wav(path: Path) -> tuple[int, np.ndarray]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", wavfile.WavFileWarning)
+            # Metadata chunks (bext, id3, iXML, cue) are skipped; truncated audio still fails.
+            warnings.filterwarnings("ignore", message=r"Chunk \(non-data\) not understood",
+                                    category=wavfile.WavFileWarning)
             rate, values = wavfile.read(path)
         return rate, values
     except (ValueError, EOFError, OSError, wavfile.WavFileWarning) as exc:

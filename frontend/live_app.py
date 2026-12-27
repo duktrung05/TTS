@@ -1,7 +1,6 @@
 """Serve file uploads and live tab transcription on the same port."""
 
 from contextlib import ExitStack, asynccontextmanager
-from functools import partial
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -20,7 +19,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from asr_engine.app.audio import SAMPLE_RATE
 from asr_engine.app.errors import ASRError
 from asr_engine.app.pipeline import transcribe_file
-from asr_engine.app.zipformer import open_zipformer, recognize_window
+from asr_engine.app.zipformer import open_zipformer, quietest_cut, recognize_window
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,17 +38,28 @@ MAX_PACKET_BYTES = 2 * SAMPLE_RATE // 4
 @asynccontextmanager
 async def lifespan(_app):
     with ExitStack() as models:
-        decode = None
+        model = None
         lock = Lock()
 
-        def recognize(samples):
-            nonlocal decode
+        def load():
+            nonlocal model
             with lock:
-                if decode is None:
-                    decode = models.enter_context(open_zipformer(CHECKPOINT, vocabulary="", threads=2))
-                return recognize_window(decode, samples)
+                if model is None:
+                    model = models.enter_context(open_zipformer(CHECKPOINT, threads=2))
 
-        yield {"recognize": recognize}
+        def decode(samples, hotwords=""):
+            # Lock per window so a long upload does not stall a live session.
+            load()
+            with lock:
+                return model(samples, hotwords=hotwords)
+
+        yield {"load": load, "decode": decode}
+
+
+def transcribe_upload(state, path, vocabulary):
+    state.load()
+    return transcribe_file(path, RUNS, model_id=str(CHECKPOINT), engine="zipformer",
+                           threads=2, max_duration=300, vocabulary=vocabulary, decode=state.decode)
 
 
 async def send_window(socket, pcm, offset):
@@ -57,7 +67,7 @@ async def send_window(socket, pcm, offset):
     if not np.any(samples):
         return
     result = await run_in_threadpool(
-        socket.state.recognize, samples.astype(np.float32) / 32768,
+        recognize_window, socket.state.decode, samples.astype(np.float32) / 32768,
     )
     for start, end, text in result:
         await socket.send_json({
@@ -98,10 +108,15 @@ async def transcribe_tab(socket: WebSocket):
             quiet = quiet + len(block) if np.mean(block ** 2) < 0.005 ** 2 else 0
             buffered = len(pcm) // 2
             if buffered >= MAX_WINDOW or (buffered >= MIN_WINDOW and quiet >= QUIET_SAMPLES):
-                await send_window(socket, pcm, offset)
-                offset += buffered
-                pcm.clear()
-                quiet = 0
+                cut = buffered
+                if quiet < QUIET_SAMPLES:
+                    # No pause arrived in time: cut at the quietest point and keep the rest.
+                    samples = np.frombuffer(bytes(pcm), dtype="<i2").astype(np.float32) / 32768
+                    cut = quietest_cut(samples, MIN_WINDOW, buffered)
+                await send_window(socket, bytes(pcm[:2 * cut]), offset)
+                offset += cut
+                del pcm[:2 * cut]
+                quiet = min(quiet, buffered - cut)
             if remaining == len(packet):
                 break
 
@@ -146,10 +161,7 @@ async def upload(request: Request):
                     if received > MAX_UPLOAD:
                         return JSONResponse({"error": "Tệp vượt giới hạn 100 MiB."}, status_code=413)
                     destination.write(chunk)
-            result, folder = await run_in_threadpool(partial(
-                transcribe_file, path, RUNS, model_id=str(CHECKPOINT), engine="zipformer",
-                threads=2, max_duration=300, vocabulary=vocabulary,
-            ))
+            result, folder = await run_in_threadpool(transcribe_upload, request.state, path, vocabulary)
     except (ASRError, OSError, ValueError, ClientDisconnect) as exc:
         return JSONResponse({"error": str(exc) or "Không đọc được tệp tải lên."}, status_code=400)
 

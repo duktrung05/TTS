@@ -38,7 +38,7 @@ def transcribe_file(
     source: Path, output_root: Path, *, model_id: str = DEFAULT_MODEL,
     revision: str = "main", device: str = "auto", local_files_only: bool = False,
     threads: int = 4, max_duration: float = 600, max_size_mb: float = 100,
-    vocabulary: str = "", engine: str = "whisper",
+    vocabulary: str = "", engine: str = "whisper", decode=None,
 ) -> tuple[dict, Path]:
     started = time.perf_counter()
     audio, output_dir, prepare_seconds = prepare_audio(source, output_root, max_duration=max_duration, max_size_mb=max_size_mb)
@@ -56,7 +56,8 @@ def transcribe_file(
                 "warnings": ["digital_silence: all normalized samples are zero; model was not run"],
             }
         elif engine == "zipformer":
-            result = transcribe_zipformer(audio, Path(model_id), threads=threads, vocabulary=vocabulary)
+            result = transcribe_zipformer(audio, Path(model_id), threads=threads,
+                                          vocabulary=vocabulary, decode=decode)
         elif engine == "whisper":
             recognizer = WhisperRecognizer(model_id, revision=revision, device=device,
                                            local_files_only=local_files_only, threads=threads,

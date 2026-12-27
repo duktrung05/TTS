@@ -45,7 +45,7 @@ class FleursDownloadTests(unittest.TestCase):
             with patch.object(downloader, "download", side_effect=urllib.error.URLError("DNS unavailable")):
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     code = downloader.main(["--output-dir", temporary, "--download-only"])
-            status = json.loads((Path(temporary) / "download_status.json").read_text())
+            status = json.loads((Path(temporary) / "download_status.json").read_text(encoding="utf-8"))
             self.assertEqual(code, 2)
             self.assertEqual(status["status"], "failed")
             self.assertEqual(status["downloaded_splits"], [])
@@ -71,7 +71,7 @@ class FleursDownloadTests(unittest.TestCase):
             root = Path(temporary)
             with patch.dict(sys.modules, {"pyarrow": parent, "pyarrow.parquet": parquet}):
                 count = downloader.export_split(root / "fixture.parquet", root, "test", None)
-            records = [json.loads(line) for line in (root / "test.jsonl").read_text().splitlines()]
+            records = [json.loads(line) for line in (root / "test.jsonl").read_text(encoding="utf-8").splitlines()]
             self.assertEqual(count, 2)
             self.assertNotEqual(records[0]["audio_path"], records[1]["audio_path"])
             self.assertEqual(records[0]["text"], "xin chào")

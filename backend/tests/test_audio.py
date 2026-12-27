@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from asr_engine.app.audio import load_audio, write_wav
+from asr_engine.app.audio import SAMPLE_RATE, load_audio, write_wav
 from asr_engine.app.errors import ASRError
 from asr_engine.app.pipeline import prepare_audio
 
@@ -212,3 +212,16 @@ def test_real_mp4_keeps_audio_offset_on_video_timeline(tmp_path):
         assert normalized.getnframes() == len(audio.samples)
     with pytest.raises(ASRError, match="vượt giới hạn"):
         load_audio(mp4, max_duration=1)
+
+
+@pytest.mark.parametrize("chunk", [b"bext", b"id3 ", b"iXML", b"cue "])
+def test_wav_metadata_chunks_are_ignored_but_truncated_audio_fails(tmp_path, chunk):
+    path = tmp_path / "tagged.wav"
+    write_wav(path, np.full(SAMPLE_RATE, 0.1))
+    data = path.read_bytes()
+    tagged = data[:4] + (len(data) + 4).to_bytes(4, "little") + data[8:] + chunk + (4).to_bytes(4, "little") + bytes(4)
+    path.write_bytes(tagged)
+    assert len(load_audio(path).samples) == SAMPLE_RATE
+    path.write_bytes(data[:-1000])
+    with pytest.raises(ASRError):
+        load_audio(path)
