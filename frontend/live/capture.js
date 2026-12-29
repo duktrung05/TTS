@@ -1,29 +1,32 @@
-import { $, appendSegment, feedback, finishTranscript, formatTime, resetTranscript, status } from "./workspace.js";
+import { $, appendSegment, feedback, finishTranscript, formatTime, resetTranscript, setMeeting, status } from "./workspace.js";
 
 const startButton = $("start");
 const stopButton = $("stop");
 const recordOption = $("record");
 const video = $("preview");
-const recording = $("recording-download");
+let directory = null;
+const source = $("source");
 const sampleRate = 16000;
-const sessionSeconds = 300;
+const sessionSeconds = 7200;
 
 let active = null;
 let sessionNumber = 0;
-let recordingUrl = null;
+
 
 video.muted = true;
 video.autoplay = true;
 status("idle", "Chưa kết nối");
 $("transcript-hint").textContent = "Mốc tính từ lúc bắt đầu chia sẻ.";
-resetTranscript("Bản chép sẽ hiện theo từng đoạn khi tab phát tiếng nói.");
+resetTranscript("Bản chép sẽ hiện theo từng đoạn khi có tiếng nói.");
 
 function stopRecording(session) {
-  if (session.recorder?.state === "recording") session.recorder.stop();
+  for (const recorder of session.recorders) {
+    if (recorder.state !== "inactive") recorder.stop();
+  }
 }
 
 function stopTracks(session) {
-  session.stream?.getTracks().forEach((track) => track.stop());
+  for (const stream of session.streams) stream.getTracks().forEach(track => track.stop());
 }
 
 function complete(session, state, label, message = "") {
@@ -42,12 +45,12 @@ function complete(session, state, label, message = "") {
   $("level").value = 0;
   startButton.disabled = false;
   stopButton.disabled = true;
-  recordOption.disabled = false;
+  recordOption.disabled = source.disabled = $("consent").disabled = $("choose-folder").disabled = false;
+  $("consent").checked = false;
   status(state, label);
   if (message) feedback(message);
   if (session.started) {
-    if ($("editor").value) finishTranscript();
-    else resetTranscript("Chưa nhận được lời nói trong phiên này.");
+    finishTranscript();
   }
 }
 
@@ -65,33 +68,44 @@ function stop(session, limit = false) {
   );
 }
 
-function startRecording(session) {
+$("choose-folder").onclick = async () => {
   try {
-    const mimeType = ["video/mp4", "video/webm;codecs=vp8,opus"]
-      .find((type) => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) throw new Error("unsupported recording format");
-    session.recorder = new MediaRecorder(session.stream, { mimeType });
-    const parts = [];
-    session.recorder.addEventListener("dataavailable", (event) => {
-      if (event.data.size) parts.push(event.data);
-    });
-    session.recorder.addEventListener("stop", () => {
-      if (!parts.length || session.number !== sessionNumber) return;
-      const type = session.recorder.mimeType || parts[0].type;
-      recordingUrl = URL.createObjectURL(new Blob(parts, { type }));
-      recording.href = recordingUrl;
-      recording.download = `ban-quay-tab.${type.startsWith("video/mp4") ? "mp4" : "webm"}`;
-      recording.hidden = false;
-    });
-    session.recorder.addEventListener("error", () => feedback("Trình duyệt gặp lỗi khi lưu bản quay."));
-    session.recorder.start(1000);
-  } catch {
-    feedback("Trình duyệt gặp lỗi khi bắt đầu lưu bản quay.");
-  }
+    directory = await window.showDirectoryPicker({mode:"readwrite"});
+    recordOption.checked = true;
+    $("folder-name").textContent = directory.name;
+  } catch (e) { if (e.name !== "AbortError") feedback("Cần trình duyệt hỗ trợ chọn thư mục ghi âm."); }
+};
+
+// Write each MediaRecorder chunk to disk with a bounded backlog.
+async function record(session, stream, name) {
+  const recorder = new MediaRecorder(stream);
+  const ext = recorder.mimeType.includes("mp4") ? "mp4" : "webm";
+  const handle = await directory.getFileHandle(session.prefix + "-" + name + "." + ext, {create:true});
+  const writer = await handle.createWritable();
+  let tail = Promise.resolve(), pending = 0, failed = false;
+  recorder.ondataavailable = event => {
+    if (failed || !event.data.size) return;
+    pending += event.data.size;
+    if (pending > 16 * 1024 ** 2) {
+      failed = true;
+      feedback("Ổ đĩa ghi quá chậm. Đã dừng lưu tệp " + name);
+      if (recorder.state !== "inactive") recorder.stop();
+      return;
+    }
+    tail = tail.then(() => writer.write(event.data)).catch(() => {
+      failed = true;
+      feedback("Không ghi được tệp " + name);
+      if (recorder.state !== "inactive") recorder.stop();
+    }).finally(() => {pending -= event.data.size;});
+  };
+  recorder.onstop = () => tail.then(() => writer.close()).catch(() => feedback("Không đóng được tệp " + name));
+  recorder.onerror = () => feedback("Lỗi ghi nguồn " + name);
+  session.recorders.push(recorder);
+  try { recorder.start(1000); } catch (error) { await writer.abort(); throw error; }
 }
 
 function connect(session) {
-  const url = new URL("./ws", import.meta.url);
+  const url = new URL("./ws?save=1", import.meta.url);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
   session.socket = socket;
@@ -100,7 +114,8 @@ function connect(session) {
     const result = JSON.parse(event.data);
     if (result.type === "segment") appendSegment(result, true);
     if (result.type === "done") {
-      complete(session, "idle", result.limit || session.atLimit ? "Đã đủ 5 phút" : "Đã dừng");
+      if (result.meeting_id) setMeeting(result.meeting_id);
+      complete(session, "idle", result.limit || session.atLimit ? "Đã đủ 120 phút" : "Đã dừng");
     }
     if (result.type === "error") complete(session, "error", "Lỗi nhận dạng", result.message);
   });
@@ -138,59 +153,57 @@ function forwardAudio(session, event) {
 
 async function start() {
   if (active) return;
-  if (!navigator.mediaDevices?.getDisplayMedia || !window.AudioWorkletNode) {
-    status("error", "Trình duyệt chưa hỗ trợ");
-    feedback("Mở trang này trong Chrome trên máy tính qua localhost hoặc HTTPS.");
-    return;
-  }
-
-  const session = { number: ++sessionNumber, samples: 0 };
+  if (!$("consent").checked) { feedback("Cần xác nhận sự đồng ý trước khi thu."); return; }
+  if (recordOption.checked && !directory) { feedback("Chọn thư mục lưu tệp trước khi bắt đầu."); return; }
+  const session = {number:++sessionNumber, samples:0, streams:[], recorders:[], prefix:"hop-" + Date.now()};
   active = session;
-  startButton.disabled = true;
-  recordOption.disabled = true;
+  startButton.disabled = source.disabled = recordOption.disabled = $("consent").disabled = $("choose-folder").disabled = true;
   feedback();
-  status("waiting", "Đang chọn tab");
+  status("waiting", "Đang xin quyền thu âm");
   try {
-    session.stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: "browser", width: { max: 1280 }, frameRate: { max: 24 } },
-      audio: true,
-      systemAudio: "exclude",
-      selfBrowserSurface: "exclude",
-    });
-    const [videoTrack] = session.stream.getVideoTracks();
-    const audioTracks = session.stream.getAudioTracks();
-    const surface = videoTrack.getSettings().displaySurface;
-    if ((surface && surface !== "browser") || !audioTracks.length) {
-      throw new Error("Chọn tab có âm thanh và bật Chia sẻ âm thanh của tab.");
+    if (source.value !== "mic") {
+      session.tab = await navigator.mediaDevices.getDisplayMedia({
+        video:{displaySurface:"browser", frameRate:{max:24}}, audio:true, selfBrowserSurface:"exclude"
+      });
+      session.streams.push(session.tab);
+      const surface = session.tab.getVideoTracks()[0]?.getSettings().displaySurface;
+      if ((surface && surface !== "browser") || !session.tab.getAudioTracks().length)
+        throw new Error("Chọn tab và bật chia sẻ âm thanh của tab.");
     }
-
+    if (source.value !== "tab") {
+      session.mic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true}, video:false});
+      session.streams.push(session.mic);
+    }
     status("waiting", "Đang kết nối");
     session.context = new AudioContext({ sampleRate });
     await session.context.resume();
     await session.context.audioWorklet.addModule(new URL("./pcm-worklet.js", import.meta.url));
     await connect(session);
-    if (session.stream.getTracks().some((track) => track.readyState === "ended")) {
+    if (session.streams.flatMap(s => s.getTracks()).some((track) => track.readyState === "ended")) {
       throw new Error("Tab đã ngừng chia sẻ. Hãy chọn tab lại.");
     }
-    resetTranscript("Đang chờ lời nói từ tab.");
+    resetTranscript("Đang chờ lời nói.");
     $("elapsed").textContent = "00:00";
-    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
-    recordingUrl = null;
-    recording.hidden = true;
-
-    video.srcObject = session.stream;
-    video.hidden = false;
-    $("preview-placeholder").hidden = true;
+    video.srcObject = session.tab || null;
+    video.hidden = !session.tab;
+    $("preview-placeholder").hidden = !!session.tab;
     session.node = new AudioWorkletNode(session.context, "pcm-capture");
-    session.node.port.onmessage = (event) => forwardAudio(session, event);
-    const audio = session.context.createMediaStreamSource(new MediaStream(audioTracks));
-    audio.connect(session.node);
+    session.node.port.onmessage = event => forwardAudio(session, event);
+    for (const stream of session.streams) {
+      const input = session.context.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+      const gain = session.context.createGain();
+      gain.gain.value = 1 / session.streams.length;
+      input.connect(gain).connect(session.node);
+      stream.getTracks().forEach(track => track.addEventListener("ended", () => stop(session), {once:true}));
+    }
+    if (recordOption.checked) {
+      if (session.tab) await record(session, session.tab, "tab");
+      if (session.mic) await record(session, session.mic, "microphone");
+    }
     session.node.connect(session.context.destination);
-    session.stream.getTracks().forEach((track) => track.addEventListener("ended", () => stop(session), { once: true }));
-    if (recordOption.checked) startRecording(session);
     session.started = true;
     session.limitTimer = setTimeout(() => stop(session, true), sessionSeconds * 1000);
-    status("live", "Đang chép lời");
+    status("live", "● Đang thu và lưu biên bản");
     stopButton.disabled = false;
   } catch (error) {
     const cancelled = error.name === "NotAllowedError";

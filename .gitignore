@@ -13,3 +13,5 @@ models/
 .cache/
 docs/
 
+storage/*
+!storage/.gitkeep

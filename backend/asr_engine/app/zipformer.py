@@ -19,6 +19,8 @@ from .errors import ASRError
 VAD_FRAME = 512
 
 
+# Tìm điểm cắt êm nhất trong samples[start:end]: chia đoạn thành các khung 100 ms,
+# chọn khung có năng lượng trung bình thấp nhất và trả về vị trí mẫu ở giữa khung đó.
 def quietest_cut(samples, start, end):
     """Return the middle of the quietest 100 ms frame in samples[start:end]."""
     frame = SAMPLE_RATE // 10
@@ -27,6 +29,9 @@ def quietest_cut(samples, start, end):
     return start + quietest * frame + frame // 2
 
 
+# Chia bản ghi dài thành các cửa sổ khoảng 15-20 giây, cắt ở chỗ êm nhất để hạn chế
+# cắt ngang từ. Phần còn lại không quá 21 giây được giữ nguyên làm cửa sổ cuối.
+# Trả về lần lượt từng cặp (start, end) tính theo mẫu.
 def audio_windows(samples):
     # Shorter windows reduce dropped speech in long recordings with speaker changes.
     # Cut within a low-energy 100 ms interval and keep every original sample.
@@ -38,6 +43,9 @@ def audio_windows(samples):
     yield start, len(samples)
 
 
+# Phát hiện khả năng bị sót lời: tìm khoảng trống dài nhất (từ 3 giây) giữa hai token
+# liên tiếp mà bên trong vẫn có âm thanh đủ lớn. Nếu có, trả về vị trí cắt êm nhất gần
+# cuối khoảng trống để nhận dạng lại hai nửa; nếu không, trả về None.
 def missed_speech_split(samples, timestamps):
     if len(timestamps) < 2:
         return None
@@ -62,6 +70,8 @@ def missed_speech_split(samples, timestamps):
     return quietest_cut(samples, start, end)
 
 
+# Dùng Silero VAD kiểm tra đoạn âm thanh có tiếng nói hay không. Âm lượng được chuẩn hóa
+# trước, sau đó đưa từng khối 512 mẫu vào VAD và dừng ngay khi phát hiện tiếng nói.
 def has_speech(vad, samples):
     # Silero misses speech in quiet recordings, so give it a consistent level.
     peak = float(np.max(np.abs(samples), initial=0))
@@ -76,6 +86,9 @@ def has_speech(vad, samples):
     return False
 
 
+# Chuyển danh sách từ vựng ưu tiên (ngăn cách bằng dấu phẩy, chấm phẩy hoặc xuống dòng)
+# sang định dạng hotword của sherpa-onnx: chuẩn hóa NFC, viết hoa, bỏ ký tự đặc biệt
+# và nối các cụm bằng dấu "/".
 def format_hotwords(vocabulary):
     # Only ordinary words reach the decoder's hotword syntax.
     phrases = [" ".join(re.findall(r"[^\W_]+", phrase)) for phrase in
@@ -83,18 +96,33 @@ def format_hotwords(vocabulary):
     return "/".join(filter(None, phrases))
 
 
+# Nhận dạng một cửa sổ âm thanh. Trả về kết quả rỗng nếu không có tiếng nói; đoạn ngắn hơn
+# 0,5 giây được đệm thêm khoảng lặng trước khi giải mã. Kết quả gồm văn bản và mốc thời gian.
 def decode_window(recognizer, vad, samples, hotwords=""):
     # The transducer invents text for noise, so skip windows without speech.
     if not has_speech(vad, samples):
         return SimpleNamespace(text="", timestamps=[])
+    # Transducers often emit the first token at zero even after a long silence.
+    # Keep 120 ms of pre-roll and restore the absolute offset on every emission.
+    speech = getattr(vad, "current_segment", None)
+    onset = getattr(speech, "start", 0)
+    offset = max(0, onset - round(.12 * SAMPLE_RATE)) if onset >= .3 * SAMPLE_RATE else 0
+    samples = samples[offset:]
     stream = recognizer.create_stream(hotwords or None)
     if len(samples) < SAMPLE_RATE // 2:
         samples = np.pad(samples, (0, SAMPLE_RATE // 2 - len(samples)))
     stream.accept_waveform(SAMPLE_RATE, samples)
     recognizer.decode_stream(stream)
-    return stream.result
+    result = stream.result
+    if offset:
+        return SimpleNamespace(text=result.text, tokens=result.tokens, durations=getattr(result, "durations", []),
+                               timestamps=[t + offset / SAMPLE_RATE for t in result.timestamps])
+    return result
 
 
+# Kiểm tra thư viện và các tệp mô hình, sau đó nạp Zipformer cùng Silero VAD. Đây là context
+# manager trả về hàm decode dùng lại được cho nhiều đoạn, nhưng không được gọi đồng thời.
+# Lỗi khi nạp hoặc khi chạy trong khối with được chuyển thành ASRError.
 @contextmanager
 def open_zipformer(model_dir: Path, *, threads: int, vocabulary: str = ""):
     """Yield decode(samples, hotwords=...). It is stateful: do not call it concurrently."""
@@ -139,21 +167,67 @@ def open_zipformer(model_dir: Path, *, threads: int, vocabulary: str = ""):
         raise ASRError(f"Không chạy được bộ nhận dạng Zipformer: {exc}") from exc
 
 
-def recognize_window(decode, samples):
-    result = decode(samples)
-    text = result.text.strip()
+# Nhận dạng một cửa sổ và thử khôi phục phần lời bị sót. Nếu tìm được điểm cắt nghi sót lời,
+# nhận dạng lại hai nửa và chỉ dùng kết quả mới khi cả hai có chữ và tổng cộng nhiều hơn ít
+# nhất 3 từ. Trả về danh sách (vị trí đầu, vị trí cuối, văn bản chữ thường).
+def _segments(result, offset, samples):
+    text = result.text.strip().lower()
     if not text:
         return []
+    origin = offset / SAMPLE_RATE
+    limit = (offset + samples) / SAMPLE_RATE
+    fallback = [{"text": text, "start": origin, "end": limit, "words": [], "timing": "window"}]
+    tokens = getattr(result, "tokens", [])
+    times = result.timestamps
+    if not tokens or len(tokens) != len(times):
+        return fallback
+    if any(not np.isfinite(t) or t < 0 or t >= samples / SAMPLE_RATE for t in times) or any(
+            b < a for a, b in zip(times, times[1:])):
+        return fallback
+    durations = getattr(result, "durations", []) or []
+    words = []
+    for i, (piece, t) in enumerate(zip(tokens, times)):
+        token = piece.replace("▁", " ").lower()
+        if not token.strip():
+            continue
+        start = origin + float(t)
+        # Transducer emissions usually report onsets only. Bound the inferred tail
+        # so a long pause does not become part of the preceding word.
+        duration = durations[i] if len(durations) == len(tokens) else 0
+        span = float(duration) if np.isfinite(duration) and duration > 0 else 0.2
+        end = min(limit, start + span)
+        if i + 1 < len(times):
+            end = min(end, origin + float(times[i + 1]))
+        if not words or token.startswith(" "):
+            words.append({"text": token.strip(), "start": start, "end": end})
+        else:
+            words[-1]["text"] += token
+            words[-1]["end"] = end
+    if " ".join(w["text"] for w in words) != text:
+        return fallback
+    groups = []
+    for word in words:
+        if not groups or word["start"] - groups[-1][-1]["end"] >= 0.6 or groups[-1][-1]["text"].endswith((".", "?", "!")):
+            groups.append([])
+        groups[-1].append(word)
+    return [{"text": " ".join(w["text"] for w in group), "start": group[0]["start"],
+             "end": group[-1]["end"], "words": group, "timing": "token"} for group in groups]
 
-    split = missed_speech_split(samples, result.timestamps)
+
+def recognize_segments(decode, samples, offset=0):
+    result = decode(samples)
+    split = missed_speech_split(samples, result.timestamps) if result.text.strip() else None
     if split is not None:
-        before = decode(samples[:split]).text.strip()
-        after = decode(samples[split:]).text.strip()
-        if before and after and len(before.split()) + len(after.split()) >= len(text.split()) + 3:
-            return [(0, split, before.lower()), (split, len(samples), after.lower())]
-    return [(0, len(samples), text.lower())]
+        before, after = decode(samples[:split]), decode(samples[split:])
+        if before.text.strip() and after.text.strip() and (
+                len(before.text.split()) + len(after.text.split()) >= len(result.text.split()) + 3):
+            return _segments(before, offset, split) + _segments(after, offset + split, len(samples) - split)
+    return _segments(result, offset, len(samples))
 
 
+# Hàm chính: chuyển toàn bộ âm thanh thành văn bản. Nạp mô hình (hoặc dùng decode đã nạp sẵn),
+# nhận dạng từng cửa sổ, đổi vị trí mẫu sang giây rồi trả về văn bản, các phân đoạn,
+# thông tin mô hình, cấu hình giải mã và thời gian xử lý.
 def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, threads: int, decode=None):
     """Load the model for this call unless an already loaded decode is supplied."""
     started = time.perf_counter()
@@ -163,10 +237,8 @@ def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, 
         decode = partial(decode, hotwords=format_hotwords(vocabulary))
         loaded = time.perf_counter()
         for start, end in audio_windows(audio.samples):
-            for left, right, text in recognize_window(decode, audio.samples[start:end]):
-                segments.append({"segment_id": len(segments) + 1, "text": text,
-                                 "start": (start + left) / SAMPLE_RATE,
-                                 "end": (start + right) / SAMPLE_RATE})
+            for segment in recognize_segments(decode, audio.samples[start:end], start):
+                segments.append(dict(segment, segment_id=len(segments) + 1))
     elapsed = time.perf_counter() - loaded
     duration = audio.metadata["duration_seconds"]
     return {
@@ -178,5 +250,5 @@ def transcribe_zipformer(audio: AudioData, model_dir: Path, *, vocabulary: str, 
                        "threads": threads, "vocabulary": vocabulary, "vad": "silero"},
         "timings": {"model_load_seconds": loaded - started, "inference_seconds": elapsed,
                     "inference_rtf": elapsed / duration},
-        "warnings": ["Segment times are audio window boundaries."],
+        "warnings": ["Token ends are estimates; segments marked window have no usable token alignment."],
     }

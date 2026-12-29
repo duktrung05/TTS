@@ -1,4 +1,5 @@
-import { $, appendSegment, feedback, finishTranscript, formatTime, resetTranscript, status } from "./workspace.js";
+import { waitJob, request } from "/services/jobs.js";
+import { $, appendSegment, feedback, finishTranscript, formatTime, resetTranscript, setMeeting, status } from "./workspace.js";
 
 const fileInput = $("file");
 const drop = $("file-drop");
@@ -27,8 +28,8 @@ function resetAudio() {
 function selectFile(file) {
   if (fileInput.disabled || !file) return;
   const suffix = "." + file.name.split(".").at(-1).toLowerCase();
-  if (![".wav", ".mp3", ".mp4"].includes(suffix) || !file.size || file.size > 100 * 1024 ** 2) {
-    feedback(file.size > 100 * 1024 ** 2 ? "Tệp vượt giới hạn 100 MiB." : "Hãy chọn tệp WAV, MP3 hoặc MP4 có dữ liệu.");
+  if (![".wav", ".mp3", ".mp4"].includes(suffix) || !file.size || file.size > 2 * 1024 ** 3) {
+    feedback(file.size > 2 * 1024 ** 3 ? "Tệp vượt giới hạn 2 GiB." : "Hãy chọn tệp WAV, MP3 hoặc MP4 có dữ liệu.");
     return;
   }
 
@@ -76,18 +77,20 @@ async function transcribe() {
   $("transcript-hint").textContent = "Mốc tính từ đầu tệp.";
 
   try {
-    const response = await fetch("/api/transcribe", {
+    const job = await request("/api/transcribe", {
       method: "POST",
       headers: {
+        "Prefer": "respond-async",
         "Content-Type": "application/octet-stream",
         "X-File-Extension": selected.suffix,
+        "X-File-Name": encodeURIComponent(selected.file.name),
         "X-Vocabulary": encodeURIComponent($("vocabulary").value),
       },
       body: selected.file,
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Không thể xử lý tệp.");
-
+    await waitJob(job.id, message => status("waiting", message), " Mở trang Cuộc họp để tiếp tục hoặc xóa.");
+    const result = await request("/api/jobs/" + job.id + "/result");
+    setMeeting(job.id);
     if (result.segments.length) result.segments.forEach((segment) => appendSegment(segment));
     else if (result.text) appendSegment({ text: result.text });
     else resetTranscript("Không nhận được lời nói.");

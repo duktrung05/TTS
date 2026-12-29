@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trợ lý họp</title>
+  <link rel="stylesheet" href="/live/styles.css?v=2">
+  <link rel="stylesheet" href="/components/meetings.css?v=2">
+  <script type="module" src="/components/meetings.js?v=2"></script>
+</head>
+<body class="app meetings">
+  <aside class="sidebar">
+    <a class="brand" href="/meetings/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Trợ lý họp</a>
+    <nav class="side-nav" aria-label="Điều hướng">
+      <a href="/meetings/" aria-current="page">Cuộc họp</a>
+      <a href="/live/" data-view-option="live">Thu trực tiếp</a>
+      <a href="/" data-view-option="upload">Tải tệp</a>
+    </nav>
+    <a class="primary-link new" href="#new">+ Cuộc họp mới</a>
+    <label class="search"><span class="sr-only">Tìm cuộc họp theo tên</span><input id="search" type="search" placeholder="Tìm theo tên…"></label>
+    <div class="side-list"><p id="library-notice" class="notice" role="status"></p><div id="pending"></div><div id="library"></div></div>
+  </aside>
+
+  <main>
+    <section id="home" class="home">
+      <h1>Cuộc họp mới</h1>
+      <p class="lead">Thêm bản ghi để nhận bản chép có mốc thời gian, tóm tắt và đầu việc. Sau đó bạn có thể hỏi trợ lý về nội dung cuộc họp.</p>
+      <form id="create">
+        <div class="file-field">
+          <input id="file" class="file-input" type="file" name="file" required accept=".mp3,.mp4,.wav" aria-describedby="file-limit">
+          <label id="file-drop" class="file-drop" for="file">
+            <strong id="file-label">Chọn hoặc kéo thả bản ghi</strong>
+            <span id="file-detail"></span>
+          </label>
+          <small id="file-limit">WAV, MP3 hoặc MP4 · tối đa 120 phút và 2 GiB</small>
+        </div>
+        <div class="form-row">
+          <label>Tên cuộc họp<input name="title" maxlength="160" required></label>
+          <label>Số người nói<select name="speakers"><option value="0">Không phân nhóm</option></select></label>
+        </div>
+        <button class="primary">Tạo biên bản</button>
+        <p id="create-notice" class="notice" role="status"></p>
+      </form>
+      <p class="alternative">Cuộc họp đang diễn ra? <a href="/live/">Thu trực tiếp</a></p>
+    </section>
+
+    <article id="detail" data-tab="transcript" hidden>
+      <div class="notes">
+        <header class="detail-heading">
+          <div><h1 id="title"></h1><p id="meta" class="meta"></p></div>
+          <details id="menu" class="menu">
+            <summary aria-label="Thao tác khác" title="Thao tác khác">⋯</summary>
+            <div><button id="download" type="button">Tải biên bản TXT</button><button id="delete" class="danger" type="button">Xóa cuộc họp</button></div>
+          </details>
+        </header>
+        <div class="tabs" role="group" aria-label="Nội dung cuộc họp">
+          <button type="button" data-show="transcript">Bản chép</button>
+          <button type="button" data-show="overview">Tóm tắt và đầu việc</button>
+          <button type="button" data-show="assistant">Trợ lý</button>
+        </div>
+        <p id="notice" class="notice" role="status"></p>
+        <div id="transcript" class="scroll"></div>
+        <div id="overview" class="scroll">
+          <h2>Tóm tắt</h2><ul id="summary"></ul>
+          <h2>Đầu việc gợi ý</h2><div id="tasks"></div>
+        </div>
+        <div class="player">
+          <audio id="audio" preload="metadata"></audio>
+          <button id="play" type="button" aria-label="Phát"></button>
+          <span id="now">0:00</span>
+          <input id="seek" type="range" min="0" value="0" step="0.1" aria-label="Vị trí phát">
+          <span id="total">0:00</span>
+          <button id="speed" type="button" aria-label="Tốc độ phát">1×</button>
+        </div>
+      </div>
+
+      <aside class="assistant" aria-label="Trợ lý">
+        <header><h2>Hỏi trợ lý</h2><p class="meta">Trả lời bằng trích đoạn từ bản chép</p></header>
+        <div id="thread" class="scroll" aria-live="polite"></div>
+        <div id="prompts" class="prompts">
+          <button type="button" data-prompt="summary">Tóm tắt cuộc họp</button>
+          <button type="button" data-prompt="tasks">Có đầu việc nào?</button>
+          <button type="button" data-prompt="bookmarks">Các đoạn đã đánh dấu</button>
+        </div>
+        <form id="chat">
+          <textarea name="question" rows="1" maxlength="500" required aria-label="Câu hỏi" placeholder="Hỏi về cuộc họp này…"></textarea>
+          <button class="primary" aria-label="Gửi">Gửi</button>
+        </form>
+      </aside>
+    </article>
+  </main>
+</body>
+</html>

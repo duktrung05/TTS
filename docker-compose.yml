@@ -1,0 +1,11 @@
+services:
+  meetings:
+    build: .
+    environment:
+      MEETING_PASSWORD: "${MEETING_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./models:/app/models:ro
+      - ./storage:/app/storage
+      - ./outputs:/app/outputs

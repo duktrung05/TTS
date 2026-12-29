@@ -3,33 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121521">
-  <title>ASR</title>
-  <link rel="stylesheet" href="/live/styles.css">
+  <title>Chép lời · Trợ lý họp</title>
+  <link rel="stylesheet" href="/live/styles.css?v=2">
   <script>document.documentElement.dataset.view = location.pathname === "/live/" ? "live" : "upload";</script>
   <script type="module" src="/live/workspace.js"></script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        ASR
-      </a>
-      <nav class="demo-modes" aria-label="Chế độ chép lời">
-        <a href="/" data-view-option="upload">Tải tệp</a>
-        <a href="/live/" data-view-option="live">Âm thanh từ tab</a>
-      </nav>
-    </div>
-  </header>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand" href="/meetings/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Trợ lý họp</a>
+    <nav class="side-nav" aria-label="Điều hướng">
+      <a href="/meetings/">Cuộc họp</a>
+      <a href="/live/" data-view-option="live">Thu trực tiếp</a>
+      <a href="/" data-view-option="upload">Tải tệp</a>
+    </nav>
+  </aside>
 
   <main class="workspace">
     <header class="page-header">
       <div>
         <h1 data-mode="upload">Chép lời từ tệp</h1>
-        <p data-mode="upload">Chọn tệp WAV, MP3 hoặc MP4 có âm thanh. Tối đa 5 phút và 100 MiB mỗi tệp.</p>
-        <h1 data-mode="live">Chép lời từ tab trình duyệt</h1>
-        <p data-mode="live">Mở nội dung có tiếng nói ở tab Chrome khác. Khi chọn tab, bật <strong>Chia sẻ âm thanh của tab</strong>.</p>
+        <p data-mode="upload">Chọn tệp WAV, MP3 hoặc MP4 có âm thanh. Tối đa 120 phút và 2 GiB mỗi tệp.</p>
+        <h1 data-mode="live">Chép lời trực tiếp</h1>
+        <p data-mode="live">Chọn nguồn thu và thông báo cho mọi người trước khi bắt đầu. Máy chủ lưu bản âm thanh đã trộn và biên bản. Bạn có thể xóa cả hai ở trang Cuộc họp.</p>
       </div>
       <output id="status" data-state="idle" aria-live="polite">Chờ chọn tệp</output>
     </header>
@@ -37,7 +32,7 @@
     <div class="workspace-grid">
       <section class="panel" aria-labelledby="source-heading">
         <div class="panel-heading">
-          <h2 id="source-heading"><span data-mode="upload">Tệp nguồn</span><span data-mode="live">Tab đang chia sẻ</span></h2>
+          <h2 id="source-heading"><span data-mode="upload">Tệp nguồn</span><span data-mode="live">Nguồn đang thu</span></h2>
           <span id="elapsed" class="elapsed" data-mode="live" aria-label="Thời lượng phiên">00:00</span>
         </div>
         <div class="upload-controls" data-mode="upload">
@@ -50,7 +45,7 @@
         <div id="video-preview" class="preview">
           <div id="preview-placeholder">
             <span class="empty-icon screen-icon" aria-hidden="true"></span>
-            <span>Chưa chia sẻ tab</span>
+            <span>Chưa có hình ảnh từ tab</span>
           </div>
           <video id="preview" playsinline hidden></video>
         </div>
@@ -58,13 +53,16 @@
           <label for="level">Mức âm thanh</label>
           <meter id="level" min="0" max="100" value="0"></meter>
         </div>
+        <div class="capture-options" data-mode="live">
+          <label>Nguồn âm thanh <select id="source"><option value="tab">Tab trình duyệt</option><option value="mic">Microphone</option><option value="both">Microphone và tab</option></select></label>
+          <label><input id="consent" type="checkbox"> Tôi đã thông báo và được người tham gia đồng ý thu âm.</label></div>
         <div class="actions" data-mode="live">
-          <button id="start" class="primary" type="button">Chia sẻ tab</button>
+          <button id="start" class="primary" type="button">Bắt đầu thu</button>
           <button id="stop" class="secondary" type="button" disabled><span class="stop-icon" aria-hidden="true"></span>Dừng</button>
         </div>
         <div class="record-row" data-mode="live">
-          <label class="record-option"><input id="record" type="checkbox"> Lưu bản quay</label>
-          <a id="recording-download" class="download" hidden>Tải bản quay</a>
+          <label class="record-option"><input id="record" type="checkbox"> Lưu tệp riêng cho từng nguồn trên máy</label>
+          <button id="choose-folder" class="secondary" type="button">Chọn thư mục lưu</button><output id="folder-name"></output>
         </div>
         <div class="upload-controls" data-mode="upload">
           <audio id="file-audio" controls preload="metadata" hidden></audio>
@@ -90,7 +88,7 @@
             <h2 id="transcript-heading">Bản chép lời</h2>
             <p id="transcript-hint" class="transcript-hint">Mốc tính từ đầu tệp.</p>
           </div>
-          <button id="save-text" class="secondary" type="button" disabled>Tải TXT</button>
+          <div class="panel-actions"><a id="open-meeting" class="primary-link" hidden>Mở với trợ lý</a><button id="save-json" class="secondary" type="button" disabled>Tải JSON</button><button id="save-text" class="secondary" type="button" disabled>Tải TXT</button></div>
         </div>
         <div class="transcript-modes" role="group" aria-label="Chế độ hiển thị bản chép">
           <button id="read-mode" type="button" aria-pressed="true">Đọc theo đoạn</button>
@@ -100,7 +98,6 @@
           <p id="empty-transcript">Chọn tệp rồi bấm Nhận dạng.</p>
           <ol id="segments" aria-label="Các đoạn nhận dạng" role="list" aria-live="polite" tabindex="0" hidden></ol>
         </div>
-        <textarea id="editor" aria-label="Nội dung bản chép" spellcheck="false" hidden></textarea>
         <details id="diagnostics" class="details" hidden>
           <summary>Kiểm tra âm thanh model đã nghe</summary>
           <p id="signal-levels"></p>

@@ -16,6 +16,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from backend.database import meetings
 from frontend import live_app
 from asr_engine.app.audio import SAMPLE_RATE
 
@@ -26,6 +27,8 @@ PACKET = 3200
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     calls = SimpleNamespace(loads=0, windows=[], hotwords=[])
+
+    monkeypatch.setenv("MEETING_PASSWORD", "test-only")
 
     @contextmanager
     def fake_model(_path, *, threads):
@@ -40,7 +43,8 @@ def server(tmp_path, monkeypatch):
 
     monkeypatch.setattr(live_app, "open_zipformer", fake_model)
     monkeypatch.setattr(live_app, "RUNS", tmp_path)
-    with TestClient(live_app.app) as client:
+    monkeypatch.setattr(meetings, "STORAGE", tmp_path / "storage")
+    with TestClient(live_app.app, headers={"authorization": "Basic bWVldGluZzp0ZXN0LW9ubHk="}) as client:
         yield client, calls
 
 
@@ -65,6 +69,22 @@ def stream_tab(client, pcm):
         while not messages or messages[-1]["type"] == "segment":
             messages.append(socket.receive_json())
     return messages
+
+
+def test_browser_revalidates_interface_files(server):
+    client, _ = server
+    for path in ("/", "/live/", "/meetings/", "/live/styles.css", "/components/meetings.js", "/services/jobs.js"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"
+
+
+def test_upload_is_titled_after_its_file(server):
+    client, _ = server
+    for name in ("H%E1%BB%8Dp%20d%E1%BB%B1%20%C3%A1n.v2.wav", ""):
+        assert post(client, wav_bytes(), **{"x-file-name": name}).status_code == 200
+    titles = {m["title"] for m in client.get("/api/meetings").json()}
+    assert titles == {"Họp dự án.v2", "Bản chép từ tệp"}
 
 
 def test_uploads_share_one_model_and_keep_their_own_hotwords(server):

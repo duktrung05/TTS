@@ -4,7 +4,7 @@ Chuyển file ghi âm tiếng Việt thành văn bản. Thư mục làm việc l
 
 **Phạm vi hiện tại: bài tập lớn (BTL).** Demo nhận WAV/MP3/MP4 hoặc âm thanh từ tab trình duyệt, hiển thị và tải bản chép lời bằng mô hình pretrained.
 
-Giao diện cho phép tải tệp tối đa 100 MiB và 5 phút, nhập tên riêng hoặc thuật ngữ gợi ý, chỉnh sửa bản chép và tải TXT. Luồng tải tệp cũng lưu JSON chứa văn bản, mốc thời gian theo đoạn và thông tin lần chạy.
+Giao diện cho phép tải tệp tối đa 2 GiB và 120 phút, nhập tên riêng hoặc thuật ngữ gợi ý, chỉnh sửa bản chép và tải TXT. Luồng tải tệp cũng lưu JSON chứa văn bản, mốc thời gian theo đoạn và thông tin lần chạy.
 
 CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG, gọi Whisper/PhoWhisper và xuất TXT/JSON. Model mặc định là `vinai/PhoWhisper-small`. Transformers chạy trên CUDA nếu có, với CPU là phương án dự phòng khi dùng `--device auto`.
 
@@ -19,6 +19,31 @@ CLI đọc WAV/MP3/MP4, chuẩn hóa audio về mono 16 kHz, tạo waveform SVG,
 | `models/`, `outputs/` | Checkpoint và kết quả theo từng lần chạy |
 
 Khi sửa luồng nhận dạng, bắt đầu ở [pipeline.py](backend/asr_engine/app/pipeline.py). Cả hai chế độ dùng [template HTML](frontend/live/index.html).
+
+## Biên bản cuộc họp
+
+Từ thư mục gốc, dùng môi trường demo đã cài Zipformer và Silero VAD (hướng dẫn tải mô hình ở phần dưới).
+
+```bash
+PYTHONPATH="$PWD/backend" .cache/asr-env/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8502
+```
+
+Mở http://127.0.0.1:8502/meetings/, đặt tên cuộc họp và chọn WAV/MP3/MP4 (tối đa 2 GiB, 120 phút). Chọn số người nói nếu muốn ước lượng người nói cho từng đoạn. Sau khi lưu, bạn có thể mở lại biên bản, bấm mốc thời gian để nghe, đánh dấu đầu việc và tra cứu lời thoại trong cuộc họp đang xem.
+
+Đăng nhập bằng tài khoản `meeting`. Mật khẩu lấy từ biến môi trường `MEETING_PASSWORD`; nếu chưa đặt, sau khi mở trang lần đầu hãy xem tệp `storage/.access-key` trên máy chủ. Dùng một tiến trình Uvicorn cho mỗi kho dữ liệu. Mặc định chỉ mở trên localhost; khi triển khai qua mạng hãy dùng HTTPS. Đây là quyền truy cập của một chủ sở hữu cho toàn bộ kho cuộc họp.
+
+Trình duyệt gửi `Prefer: respond-async` khi tải tệp. FFmpeg chuẩn hóa xuống đĩa, worker đọc PCM theo từng phút và ghi checkpoint trước khi cập nhật tiến độ. Có thể đóng trang và quay lại **Cuộc họp** để xem kết quả, tiếp tục tác vụ lỗi hoặc xóa tác vụ. Tệp tải lên phải được gửi hết một lần. Với phiên trực tiếp, máy chủ lưu bản trộn và nhật ký theo cửa sổ 4–6 giây; khi kết nối ngắt, phần đã nhận được vẫn có thể mở lại. Nút **Xóa cuộc họp** xóa cả âm thanh, đoạn nhận dạng, checkpoint và đầu việc trên máy chủ.
+
+SQLite lưu biên bản và trạng thái đầu việc trong `storage/meetings.sqlite3`. Bản chép gốc và âm thanh chuẩn hóa nằm trong `outputs/demo/<run_id>/`. Để chuyển dữ liệu sang máy khác, sao chép cả hai thư mục khi đã dừng ứng dụng. Đây là demo cục bộ cho một người dùng.
+
+- Phân nhóm người nói dựa trên đặc trưng phổ của từng đoạn ASR và số nhóm đã chọn. Mỗi đoạn có tối đa một nhãn ước lượng, kể cả khi có lời chồng lấn.
+- Zipformer nhóm BPE theo khoảng trắng thành đơn vị từ/tiếng, rồi tách đoạn theo khoảng nghỉ hoặc dấu kết câu. Mốc bắt đầu lấy từ token sau khi bù khoảng lặng đầu do VAD phát hiện; mốc cuối là ước lượng khi model chỉ trả thời điểm phát token. Trường `timing` là `token` hoặc `window` (dự phòng). Từng đoạn có mã, người nói, tên hiển thị, mốc đầu/cuối, lời gốc, lời chỉnh sửa và cờ đánh dấu.
+- Tóm tắt chọn tối đa ba đoạn đại diện. Đầu việc là gợi ý theo cụm từ tiếng Việt và cần người dùng rà lại.
+- Tra cứu dùng vector từ vựng TF-IDF, trả về tối đa ba đoạn có từ khóa liên quan kèm mốc phát lại. Các bước này chạy trên máy, không cần khóa API.
+
+API chính gồm `GET /api/meetings`, `GET /api/meetings/{id}`, `POST /api/meetings?title=...&speakers=0` (thân yêu cầu là dữ liệu tệp, header `x-file-extension`), `PATCH /api/meetings/{id}/tasks/{segment}` (JSON `{"done":true}`) và `POST /api/meetings/{id}/chat` (JSON `{"question":"..."}`). Sửa từng đoạn bằng `PATCH /api/meetings/{id}/segments/{segment}`, xóa toàn bộ bằng `DELETE /api/meetings/{id}`. Các tác vụ có `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/resume` và `GET /api/jobs/{id}/result`. Với POST/PATCH/DELETE, gửi header `Origin` khớp với địa chỉ ứng dụng.
+
+Để chạy bằng Docker, chuẩn bị mô hình trong `models/` như bên dưới, chạy `docker compose up --build` và mở http://127.0.0.1:8501/meetings/. Nếu cổng 8501 đang bận, đổi cổng phía máy chủ trong `docker-compose.yml`.
 
 ## Demo trên trình duyệt
 
@@ -40,7 +65,7 @@ PYTHONPATH="$PWD/backend" python -m uvicorn frontend.live_app:app --host 127.0.0
 Hai chế độ dùng chung template HTML/CSS trên cổng 8501 và mô hình Zipformer tiếng Việt trên CPU.
 
 - Trong chế độ **Tải tệp**, chọn tệp WAV, MP3 hoặc MP4 rồi bấm **Nhận dạng**. Bạn có thể nhập từ gợi ý, nghe lại, sửa chữ và tải TXT. Bản chép gốc được lưu trong `outputs/demo/`.
-- Trong chế độ **Âm thanh từ tab** (`/live/`), mở nội dung có tiếng nói trong tab Chrome khác, bấm **Chia sẻ tab**, chọn tab đó và bật chia sẻ âm thanh. WebSocket gửi tiếng đến backend và bản chép hiện theo từng đoạn. Có thể bật **Lưu bản quay** trước khi chia sẻ để tải hình và tiếng sau khi dừng. Mỗi phiên dài tối đa 5 phút. Mốc tính từ lúc bắt đầu chia sẻ tab.
+- Trong **Thu trực tiếp** (`/live/`), chọn microphone, tab hoặc cả hai, xác nhận đã thông báo và được người tham gia đồng ý rồi bấm **Bắt đầu thu**. Khi chọn tab, bật chia sẻ âm thanh. Máy chủ lưu bản trộn và biên bản, tối đa 120 phút. Muốn lưu từng nguồn riêng, dùng Chrome trên localhost/HTTPS và chọn thư mục trước khi thu. Nút **Dừng** ngắt các nguồn. Xóa cuộc họp sẽ xóa dữ liệu phía máy chủ; tệp đã xuất trong thư mục cá nhân được quản lý trên máy người dùng.
 
 Trên máy mới, cài FFmpeg để đọc MP3/MP4. Cài thư viện và tải mô hình một lần từ thư mục gốc dự án, sau đó chạy Uvicorn bằng Python của môi trường vừa cài.
 
@@ -130,6 +155,20 @@ PYTHONPATH="$PWD/backend" python -m pytest
 ```
 
 Các kiểm thử kiểm tra audio hỏng, resample, tín hiệu ở phần cuối file dài, timestamp, lưu lỗi và không ghi đè kết quả. Có kiểm tra feature extractor thật và native generation của Whisper với model tí hon khởi tạo ngẫu nhiên/token ép sẵn để kiểm chứng chạy qua 30 giây; chúng **không chứng minh độ chính xác nhận dạng lời nói** và không tải pretrained model.
+
+## Kiểm tra timestamp
+
+```bash
+PYTHONPATH=backend .cache/asr-env/bin/python backend/scripts/evaluate_timestamps.py \
+  tests/fixtures/fleurs_vi_boundaries.jsonl \
+  --parquet data/fleurs_vi_clean/parquet/validation-00000-of-00001.parquet
+```
+
+Ba mốc đầu/cuối lời nói trong fixture do trợ lý đánh dấu trực quan trên phổ âm của ba clip FLEURS validation (ID 1573, 1628, 1578), trước khi chạy dự đoán trên chúng. Đây là mẫu kiểm tra phát triển có dùng khi điều chỉnh VAD. Sai lệch tuyệt đối trung bình đầu/cuối là 0,093/0,120 giây với token + VAD và 1,100/0,687 giây khi dùng biên cửa sổ. Mẫu nhỏ này chưa đo độ chính xác từng từ hoặc cuộc họp nhiều người.
+
+Lặp lại cùng lệnh với `tests/fixtures/fleurs_vi_holdout.jsonl` để kiểm tra ba clip khác (ID 1564, 1654, 1513), được đánh dấu trên phổ âm trước khi chạy phép đo và không dùng khi điều chỉnh VAD. MAE đầu/cuối lời nói là 0,119/0,053 giây, so với 1,030/0,910 giây theo biên cửa sổ. Sáu tiếng đầu/cuối được đánh dấu đều khớp văn bản, MAE đầu/cuối của chúng là 0,076/0,113 giây. Đây là nhãn kiểm tra do trợ lý đọc phổ âm, không phải nhãn từ vựng chính thức của FLEURS.
+
+Có thể thay fixture bằng JSONL gán nhãn độc lập của VIVOS/FLEURS hoặc bản ghi riêng. Mỗi dòng chứa `audio_path`, `start`, `end` tính bằng giây và tùy chọn `words: [{"text":"...", "start":0.5, "end":0.8}]`. Dùng `--audio-dir` cho WAV/MP3/MP4 rời. Công cụ báo số từ khớp, tổng số từ có nhãn và MAE trên các từ khớp theo thứ tự.
 
 ## Đánh giá nhận dạng trên FLEURS và VIVOS
 
